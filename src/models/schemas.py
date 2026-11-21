@@ -6,10 +6,11 @@ một Pydantic schema ở đây; sai schema → exception tường minh, không 
 silent fallback.
 """
 
+from datetime import datetime
 from typing import Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class ChatRequest(BaseModel):
@@ -86,3 +87,190 @@ class AgentAnswer(BaseModel):
         if self.verdict == "supported" and self.confidence < 0.6:
             return False
         return True
+
+
+# ---------------------------------------------------------------------------
+# MockAudience Schemas
+# ---------------------------------------------------------------------------
+
+UserRole = Literal["marketer", "admin"]
+SexType = Literal["Nam", "Nữ"]
+ZoneType = Literal["Đô Thị", "Nông Thôn"]
+PersonaStatus = Literal["draft", "published"]
+SessionStatus = Literal["created", "running", "stopped_budget", "stopped_user", "completed", "failed"]
+DecisionType = Literal["buy", "consider", "not_buy"]
+SentimentType = Literal["positive", "neutral", "negative"]
+
+
+# --- User ---
+
+
+class UserBase(BaseModel):
+    """Shared user attributes."""
+
+    email: str
+    role: UserRole
+    token_quota: int
+    tokens_consumed: int
+
+
+class UserRead(UserBase):
+    """User schema returned by API responses."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int | str
+
+
+# --- Persona ---
+
+
+class PersonaGenerateRequest(BaseModel):
+    """Request payload for AI persona generation."""
+
+    description: str = Field(..., min_length=5)
+
+
+class PersonaBase(BaseModel):
+    """Core persona attributes compatible with nvidia/Nemotron-Personas-Vietnam."""
+
+    source_uuid: str | None = None
+    name: str
+    sex: SexType
+    age: int = Field(..., ge=10, le=100)
+    occupation: str
+    zone: ZoneType
+    region: str
+    background: str
+    income_level: str
+    pain_points: list[str] = Field(..., min_length=2)
+    buying_triggers: list[str]
+    speaking_style: str
+    system_prompt: str
+
+
+class PersonaCreate(PersonaBase):
+    """Payload for creating or saving a persona."""
+
+    status: PersonaStatus = "draft"
+
+
+class PersonaRead(PersonaCreate):
+    """Persona schema returned by API responses."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int | str
+
+
+# --- Campaign ---
+
+
+class CampaignCreate(BaseModel):
+    """Payload for creating a focus-group campaign."""
+
+    product_name: str
+    description: str | None = None
+    image_urls: list[str] = Field(..., min_length=1, max_length=3)
+    price: str
+    message: str
+    document_text: str | None = None
+    persona_ids: list[int | str] = Field(..., min_length=3, max_length=5)
+
+
+class CampaignRead(CampaignCreate):
+    """Campaign schema returned by API responses."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int | str
+    user_id: int | str
+
+
+# --- Session ---
+
+
+class SessionEstimateRequest(BaseModel):
+    """Request payload for estimating focus-group session cost."""
+
+    campaign_id: int | str
+    rounds: int = Field(default=3, ge=1, le=5)
+
+
+class SessionRead(BaseModel):
+    """Session schema returned by API responses."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int | str
+    campaign_id: int | str
+    rounds: int
+    estimated_tokens: int
+    estimated_cost_usd: float
+    budget_confirmed: bool = False
+    token_used: int = 0
+    status: SessionStatus = "created"
+
+
+# --- Message ---
+
+
+class MessageRead(BaseModel):
+    """Message schema returned by API responses."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int | str
+    session_id: int | str
+    persona_id: int | str
+    persona_name: str
+    round_number: int
+    content: str
+    decision: DecisionType | None = None
+    retry_count: int = 0
+    is_blocked: bool = False
+    created_at: datetime
+
+
+class AgentTurnOutput(BaseModel):
+    """Structured output for persona_agent in the final round."""
+
+    content: str
+    decision: DecisionType
+
+
+# --- Report ---
+
+
+class ReportPoint(BaseModel):
+    """Single pro/con insight with supporting message citations."""
+
+    point: str
+    citations: list[int | str]
+
+
+class DecisionBreakdown(BaseModel):
+    """Count of persona decisions across the session."""
+
+    buy: int
+    consider: int
+    not_buy: int
+
+
+class ReportExtracted(BaseModel):
+    """Structured output for insight_extractor."""
+
+    overall_sentiment: SentimentType
+    pros: list[ReportPoint]
+    cons: list[ReportPoint]
+
+
+class ReportRead(ReportExtracted):
+    """Report schema returned by API responses."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int | str
+    session_id: int | str
+    purchase_intent_rate: float = Field(..., ge=0.0, le=100.0)
+    decision_breakdown: DecisionBreakdown

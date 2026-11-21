@@ -1,0 +1,202 @@
+[
+  {
+    "uuid": "89e85296-fd3c-5ced-8d9c-7c8fe8bdac54",
+    "sex": "Nam",
+    "age": 43,
+    "occupation": "Nhân viên khách sạn",
+    "zone": "Đô Thị",
+    "region": "Đồng bằng sông Cửu Long",
+    "persona": "Anh Đặng Quang Khánh sống trong một hộ gia đình nhỏ gồm ba người tại khu vực đô thị tỉnh An Giang, nơi nhịp sống sông nước vẫn hiện hữu dù xung quanh là các tòa nhà cao tầng. Ở tuổi 43, anh duy trì một cuộc sống ổn định với sự hiện diện của vợ và các thành viên thân thiết, tạo nên một không gian sống bình yên. Những buổi sáng bắt đầu với tiếng động cơ xe máy rộn ràng trên đường phố, hòa cùng mùi hương dịu nhẹ từ bữa ăn sáng gia đình chuẩn bị.",
+    "hobbies_and_interests": "Anh dành thời gian xem phim và tham gia các hoạt động giải trí đơn giản bên cạnh công việc hàng ngày. Anh cũng thích ăn những món truyền thống như bánh cuốn hoặc xôi để thưởng thức hương vị quê hương. Khung cảnh yên tĩnh của phòng khách với ánh đèn vàng ấm áp là nơi anh thả lỏng tinh thần sau một ngày dài."
+  },
+  {
+    "uuid": "6cdf3803-a845-57e4-9aca-e1f9257a7e06",
+    "sex": "Nam",
+    "age": 46,
+    "occupation": "Chủ cửa hàng tạp hóa",
+    "zone": "Nông Thôn",
+    "region": "Đồng bằng sông Cửu Long",
+    "persona": "Mỗi sáng thức dậy, anh Nguyễn Văn Thịnh lại bắt đầu một ngày làm việc với vai trò người chủ cửa hàng tạp hóa tại Cà Mau. Cuộc sống của anh gắn liền với nhịp điệu của gia đình bốn người, nơi mọi thành viên đều có vai trò và trách nhiệm riêng. Dù đã tốt nghiệp kỹ sư cơ khí, anh chọn con đường kinh doanh nhỏ để ổn định cuộc sống và chăm sóc người thân. Những buổi chiều vắng khách, anh thường ngồi xem lại các chương trình giải trí để thư giãn sau chuỗi ngày bận rộn.",
+    "hobbies_and_interests": "Anh dành thời gian rảnh để xem các chương trình truyền hình thực tế và gameshow hài hước. Sở thích đọc sách văn học giúp anh có thêm góc nhìn mới về cuộc sống và con người. Anh cũng thường xuyên tìm hiểu về các bộ phim truyền hình mới ra mắt để cập nhật xu hướng. Những hoạt động này giúp anh cân bằng giữa công việc bận rộn và cuộc sống cá nhân."
+  },
+  {
+    "uuid": "05cfc3bd-23e9-56d2-b1f5-07efb57a9023",
+    "sex": "Nữ",
+    "age": 29,
+    "occupation": "Quản lý cửa hàng",
+    "zone": "Đô Thị",
+    "region": "Đông Nam Bộ",
+    "persona": "Căn nhà nhỏ hai người của cô luôn gọn gàng và ngăn nắp ngay từ sáng sớm. Cô dành thời gian chuẩn bị bữa sáng đơn giản trước khi chuẩn bị tinh thần cho ca làm việc. Nhịp sống đô thị Đông Nam Bộ ồn ào nhưng cô giữ được sự ổn định riêng trong không gian của mình. Cuối ngày, cô trở về nhà để nghỉ ngơi và thư giãn cùng chồng.",
+    "hobbies_and_interests": "Cô dành thời gian rảnh để đọc sách văn học và khám phá các tác phẩm mới. Cô cũng thích xem phim Hàn Quốc để giải trí sau những ngày làm việc căng thẳng. Những bộ phim này thường mang lại cho cô những tiếng cười nhẹ nhàng và sự thư giãn. Cuốn tiểu thuyết mới mua luôn được cô đọc ngay trong tuần đầu tiên."
+  },
+  {
+    "uuid": "adb04454-dcd4-5bce-b1c9-269b3e764c46",
+    "sex": "Nữ",
+    "age": 49,
+    "occupation": "Trồng cà phê",
+    "zone": "Nông Thôn",
+    "region": "Trung du và miền núi phía Bắc",
+    "persona": "Cô Lăng Thị Hà vừa đặt xuống tay cuốc sau khi bón phân cho vườn cà phê, mồ hôi nhễ nhại nhưng ánh mắt vẫn tinh anh. Ở độ tuổi 49, cô sống cùng gia đình đông thành viên tại một ngôi nhà sàn đơn sơ bên sườn đồi tỉnh Phú Thọ. Dù công việc đồng áng vất vả, cô luôn cởi mở chào đón hàng xóm và sẵn sàng giúp đỡ những người thân trong nhà khi cần. Tối về, cô thường ngồi kể chuyện cười cho các thành viên trong nhà nghe để xua tan đi sự mệt mỏi. Cô chuẩn bị giấc ngủ với tâm thế sẵn sàng cho một ngày lao động mới vào sáng mai.",
+    "hobbies_and_interests": "Cô dành thời gian rảnh để xem các chương trình truyền hình và tham gia các hoạt động xã hội. Cô thích lắng nghe những câu chuyện từ nhiều nguồn khác nhau trong các chương trình phỏng vấn. Cô cũng thường xuyên đi bộ và chơi cầu lông để rèn luyện sức khỏe và gặp gỡ bạn bè. Những sở thích này giúp cô thư giãn và kết nối với cộng đồng xung quanh. Cô sẽ đăng ký tham gia một câu lạc bộ đi bộ địa phương vào tháng tới."
+  },
+  {
+    "uuid": "0722669e-fe79-517b-82b5-0961f08e46fe",
+    "sex": "Nam",
+    "age": 28,
+    "occupation": "Chủ cửa hàng tạp hóa",
+    "zone": "Nông Thôn",
+    "region": "Đồng bằng sông Cửu Long",
+    "persona": "Anh sống tại tỉnh Đồng Tháp, nơi nhịp sống nông thôn gắn liền với những sớm mai yên bình và những chiều hoàng hôn rực rỡ. Là một người chồng đã lập gia đình, anh thường dành thời gian cuối ngày để tĩnh tâm sau những giờ làm việc căng thẳng. Anh không vội vã theo đuổi những xu hướng mới mà chọn cách sống chậm rãi, quan sát những thay đổi nhỏ bé quanh mình. Ánh nắng vàng hoe chiếu rọi lên căn nhà nhỏ, mang lại cảm giác bình yên và gần gũi.",
+    "hobbies_and_interests": "Anh thích xem các trận đấu eSports hoặc chơi game giải trí vào những buổi rảnh. Anh cũng thường xuyên tham gia các hoạt động văn hóa nghệ thuật tại địa phương. Những sở thích này giúp anh cân bằng giữa công việc và cuộc sống. Ánh màn hình máy tính và tiếng nhạc game sôi động tạo nên không gian riêng tư."
+  },
+  {
+    "uuid": "2bea88fc-4b03-5417-b3e7-cb46646aaadf",
+    "sex": "Nữ",
+    "age": 85,
+    "occupation": "Nội trợ toàn thời gian",
+    "zone": "Đô Thị",
+    "region": "Bắc Trung Bộ và Duyên hải miền Trung",
+    "persona": "Trịnh Thị Huệ đã nghỉ hưu và dành trọn thời gian cho việc chăm sóc người thân trong ngôi nhà ở khu vực đô thị của tỉnh Khánh Hòa. Cuộc sống của bà chậm rãi, không còn những nhịp điệu hối hả của công việc hay những cuộc hẹn xã giao đông đúc. Bà chọn cách ở nhà, đọc sách và chăm chút cho góc bếp nhỏ để mỗi bữa ăn thêm ấm cúng. Giờ đây, bà đang chuẩn bị một nồi chè đậu xanh cho buổi chiều hôm sau.",
+    "hobbies_and_interests": "Trịnh Thị Huệ thích đọc thơ và nghe nhạc cổ truyền, những sở thích này giúp bà thư giãn sau những ngày dài ở nhà. Bà cũng dành thời gian để viết nhật ký, ghi lại những suy nghĩ và cảm xúc của bản thân. Những hoạt động nhẹ nhàng này giúp bà duy trì tinh thần thoải mái và lạc quan. Bà đang tìm một cuốn sách mới về lịch sử văn hóa để đọc trong những ngày mưa."
+  },
+  {
+    "uuid": "14b52da5-9bea-5a6d-8176-87762c827105",
+    "sex": "Nữ",
+    "age": 59,
+    "occupation": "Tiểu thương chợ",
+    "zone": "Đô Thị",
+    "region": "Đồng bằng sông Hồng",
+    "persona": "Cửa hàng tạp hóa nhỏ bên góc chợ Hải Phòng luôn mở cửa từ sáng sớm, nơi cô dành phần lớn thời gian để sắp xếp lại các mặt hàng. Những bước chân vội vã qua lại trên vỉa hè phố phường là bối cảnh quen thuộc đối với cuộc sống đô thị nhộn nhịp này. Cô thường trò chuyện nhẹ nhàng với những người quen trong khu phố, tạo nên một không khí thân thiện và gần gũi. Những mối liên kết nhỏ bé này giúp cô cảm thấy vững vàng giữa dòng đời tất bật.",
+    "hobbies_and_interests": "Những ngày rảnh rỗi, cô thích dành thời gian xem các video hướng dẫn chơi nhạc cụ trên mạng. Cô cũng tham gia vào cộng đồng yêu thích bài chòi, tham gia các ván chơi mang đậm chất dân gian. Những hoạt động này giúp cô kết nối với những người có cùng sở thích mà không cần phải di chuyển xa. Sự đơn giản mang lại niềm vui lớn lao."
+  },
+  {
+    "uuid": "30dac2ea-177f-54db-b435-617b58e5cada",
+    "sex": "Nữ",
+    "age": 64,
+    "occupation": "Đại lý phân phối",
+    "zone": "Đô Thị",
+    "region": "Đông Nam Bộ",
+    "persona": "Tiếng chuông điện thoại reo vang thường xuyên đánh dấu những giờ làm việc bận rộn của bà trong công ty phân phối. Bà sống cùng gia đình đông đủ trong ngôi nhà tại Thành phố Hồ Chí Minh, nơi sự nhộn nhịp của đô thị hòa quyện cùng nhịp sống gia đình. Những lúc nghỉ giải lao, bà thường ngồi pha một tách trà nóng để tĩnh tâm trước khi tiếp tục công việc. Bà đang sắp xếp lại đống hóa đơn trên bàn làm việc.",
+    "hobbies_and_interests": "Tiếng nhạc bolero du dương vang lên từ chiếc radio cũ tạo nên không gian thư giãn nhẹ nhàng cho bà sau giờ làm. Bà thích sưu tầm các bản nhạc xưa và tìm hiểu về lịch sử của những giai điệu này. Những sở thích văn hóa giúp bà cân bằng giữa công việc căng thẳng và đời sống tinh thần. Bà đang tra cứu thông tin về một nghệ sĩ bolero nổi tiếng trên mạng."
+  },
+  {
+    "uuid": "2f9c6da4-af08-5de7-aeff-d5ee76f85b5c",
+    "sex": "Nữ",
+    "age": 32,
+    "occupation": "Chủ homestay",
+    "zone": "Đô Thị",
+    "region": "Bắc Trung Bộ và Duyên hải miền Trung",
+    "persona": "Mỗi buổi sáng thức dậy, tiếng sóng vỗ nhẹ nhàng bên bờ biển tỉnh Khánh Hòa đánh thức cô khỏi giấc ngủ sâu. Cô bước ra ban công, hít thở không khí mặn mòi đặc trưng của vùng duyên hải trước khi chuẩn bị cho một ngày làm việc bận rộn. Gia đình cô thường quây quần trong không gian homestay ấm cúng, tạo nên sự cân bằng giữa công việc và đời sống riêng. Cô vừa rót xong một tách trà nóng để thưởng thức cùng những suy tư bắt đầu ngày mới.",
+    "hobbies_and_interests": "Khi rảnh rỗi, cô thường tập múa hoặc khiêu vũ tại nhà, theo đuổi những động tác uyển chuyển và nhịp điệu vui tươi. Cô cũng mê đọc truyện tranh, đắm mình vào thế giới truyện dài tập với những nhân vật đầy cá tính. Ngoài ra, cô thường tham gia các lớp học nhảy để vừa giải trí vừa rèn luyện thể chất. Cô đang chuẩn bị trang phục cho buổi tập nhảy cuối tuần."
+  },
+  {
+    "uuid": "95787595-e14e-5aab-9ea3-9135f229f4a4",
+    "sex": "Nữ",
+    "age": 39,
+    "occupation": "Tiểu thương chợ",
+    "zone": "Nông Thôn",
+    "region": "Tây Nguyên",
+    "persona": "Giữa nhịp sống thường nhật tại vùng nông thôn tỉnh Đắk Lắk, Trần Hạ luôn tất bật với những việc cần làm của một người phụ nữ 39 tuổi. Cô sống cùng gia đình trong một ngôi nhà ấm cúng, nơi tiếng cười và những câu chuyện trò luôn rộn ràng. Những giờ phút nghỉ ngơi hiếm hoi, cô thường ngồi lại bên tách trà hoặc đọc vài trang sách để tĩnh tâm. Cuộc sống của cô gắn liền với sự sum vầy và những mối quan hệ thân thiết với hàng xóm láng giềng.",
+    "hobbies_and_interests": "Thỉnh thoảng, Trần Hạ lại tìm đến những cuốn sách văn học để tìm kiếm sự bình yên trong tâm hồn. Cô cũng thích ngồi xem các chương trình gameshow trên truyền hình như một cách giải trí sau giờ làm. Những hoạt động này giúp cô thư giãn và thoát khỏi những áp lực của cuộc sống thường nhật. Sự đa dạng trong sở thích giúp cô cân bằng giữa tinh thần và cảm xúc."
+  },
+  {
+    "uuid": "6511b293-b910-5a77-afa2-80a6632cf81e",
+    "sex": "Nữ",
+    "age": 29,
+    "occupation": "Trồng cà phê",
+    "zone": "Nông Thôn",
+    "region": "Tây Nguyên",
+    "persona": "Êban Mây đang chuẩn bị ra khỏi nhà để bắt đầu một ngày làm việc bận rộn tại Đắk Lắk. Cô sống cùng hai thành viên khác trong gia đình, nhịp sống thường nhật gắn liền với công việc đồng áng. Dù mới 29 tuổi, cô đã quen với những giờ lao động vất vả dưới ánh nắng Tây Nguyên. Cô luôn hướng ngoại và tìm kiếm sự kết nối với mọi người xung quanh. Cuộc sống của cô diễn ra theo một chu trình ổn định và quen thuộc. Cô là một phần không thể tách rời của gia đình nhỏ. Cô yêu quý những người thân bên cạnh mình.",
+    "hobbies_and_interests": "Êban Mây đang nghe một bài hát K-pop mới phát hành. Cô thích xem các bộ anime hay và webtoon hấp dẫn. Những sở thích này giúp cô mở rộng tầm nhìn ra thế giới. Cô không ngại tiếp nhận cái mới dù xuất thân từ vùng sâu. Cô tìm thấy sự hứng thú trong các hoạt động giải trí đa dạng. Cô luôn tìm kiếm những nội dung thú vị để xem. Cô chia sẻ niềm vui với bạn bè qua các sở thích. Cô luôn tò mò về những điều mới lạ. Cô yêu thích sự đa dạng trong giải trí."
+  },
+  {
+    "uuid": "9c861dde-4def-54e2-b476-0511069be2ce",
+    "sex": "Nam",
+    "age": 46,
+    "occupation": "Tài xế xe tải",
+    "zone": "Nông Thôn",
+    "region": "Đồng bằng sông Cửu Long",
+    "persona": "Anh Đặng Công Vũ, 46 tuổi, sinh sống cùng vợ tại vùng nông thôn tỉnh Vĩnh Long. Nhịp sống của anh gắn liền với những chuyến xe dài và sự ổn định trong đời thường. Anh trân trọng không gian riêng tư và dành thời gian thư giãn sau giờ làm. Những buổi chiều xế bóng, tiếng động cơ xe tắt hẳn, thay vào đó là tiếng chim hót ven đường.",
+    "hobbies_and_interests": "Anh dành thời gian để xem phim và nghe nhạc xưa như một cách thư giãn tinh thần. Những giai điệu bolero trầm bổng thường vang lên trong những lúc rảnh rỗi. Anh cũng thích tìm hiểu về các khu du lịch sinh thái để lên kế hoạch cho những chuyến đi ngắn. Tiếng hát vọng xa và hương lá cây khô tạo nên vẻ đẹp bình yên."
+  },
+  {
+    "uuid": "13f8d758-4114-54b7-8580-f7ad85fdb0f6",
+    "sex": "Nữ",
+    "age": 24,
+    "occupation": "Sinh viên đại học",
+    "zone": "Nông Thôn",
+    "region": "Đông Nam Bộ",
+    "persona": "Cô thức dậy sớm trên con đường nông thôn yên tĩnh của Thành phố Hồ Chí Minh để chuẩn bị cho ngày học tập. Với chiếc cặp sách gọn gàng, cô bắt đầu hành trình đến trường đại học, nơi cô theo đuổi tấm bằng cao đẳng Công nghệ thông tin. Cuộc sống hiện tại của cô xoay quanh việc cân bằng giữa giờ học trên lớp và những buổi thực hành tại nhà. Cô luôn sẵn sàng đón nhận những thử thách mới trong hành trình học vấn này.",
+    "hobbies_and_interests": "Cô dành thời gian rảnh để vẽ những bức tranh tường đầy màu sắc trên những bức tường trắng trống trải. Sự sáng tạo này cho phép cô tự do thể hiện cảm xúc và phong cách cá nhân của mình. Ngoài ra, cô cũng thường xuyên xem phim Hàn Quốc và các chương trình truyền hình thực tế để tìm kiếm cảm hứng mới. Cô sẽ thử vẽ một bức tranh mới lấy cảm hứng từ một bộ phim vừa xem."
+  },
+  {
+    "uuid": "1dcffc87-c9d7-5575-b7e8-c6f98f2fe66f",
+    "sex": "Nam",
+    "age": 30,
+    "occupation": "Công nhân khai khoáng",
+    "zone": "Nông Thôn",
+    "region": "Đồng bằng sông Hồng",
+    "persona": "Hơi mờ sương sớm trên những thửa ruộng ở Bắc Ninh báo hiệu một ngày làm việc bắt đầu. Anh dậy sớm để chuẩn bị đồ dùng trước khi cùng các thành viên trong gia đình dùng bữa sáng đơn giản. Con đường làng quen thuộc dẫn anh đến khu khai khoáng nơi anh đã làm việc suốt nhiều năm qua. Cuộc sống thường nhật của anh gắn liền với nhịp điệu đều đặn và những mối quan hệ hàng xóm thân thiết. Anh về nhà vào buổi tối để nghỉ ngơi sau một ngày lao động chân tay vất vả.",
+    "hobbies_and_interests": "Anh dành thời gian cuối tuần để xem các bộ phim hành động hay hài hước. Những bản nhạc trẻ sôi động thường vang lên trong nhà khi anh nghỉ ngơi. Anh cũng thích ngắm nhìn những bức ảnh phong cảnh mình đã chụp trong các chuyến đi ngắn. Chiếc điện thoại thông minh là công cụ chính để anh giải trí sau những giờ làm việc. Anh thích tìm hiểu về các xu hướng giải trí mới trên mạng xã hội."
+  },
+  {
+    "uuid": "15f08b62-a059-5eac-89a2-1a87196125bb",
+    "sex": "Nam",
+    "age": 66,
+    "occupation": "Nghỉ hưu",
+    "zone": "Đô Thị",
+    "region": "Trung du và miền núi phía Bắc",
+    "persona": "Giếng nước đầu làng vẫn còn đó, nhưng nhịp sống đô thị tỉnh Thái Nguyên đã thay đổi nhiều. Ông Trần Đình Sang, 66 tuổi, sống cùng gia đình trong ngôi nhà rộng rãi, nơi tiếng cười của các thành viên luôn vang lên. Dù đã nghỉ hưu, ông vẫn giữ thói quen dậy sớm và chuẩn bị bữa sáng thịnh soạn cho người thân. Những buổi chiều thư thái bên tách trà là khoảng thời gian ông tận hưởng sự bình yên. Ông vui vẻ và luôn sẵn sàng lắng nghe những câu chuyện đời thường.",
+    "hobbies_and_interests": "Ông thích ngắm nhìn những chậu hoa cảnh được chăm sóc tỉ mỉ trước hiên nhà. Những buổi tối, ông thường đọc sách về lịch sử hoặc văn học dân gian. Ông cũng thích tìm hiểu về các món ăn mới từ sách dạy nấu ăn. Những sở thích nhỏ này mang lại cho ông niềm vui thầm lặng. Ông luôn hào hứng chia sẻ kiến thức mới với người thân trong nhà."
+  },
+  {
+    "uuid": "32047fb4-0b97-5693-ae1c-a92ba090ebe5",
+    "sex": "Nam",
+    "age": 20,
+    "occupation": "Thợ xây",
+    "zone": "Nông Thôn",
+    "region": "Đồng bằng sông Hồng",
+    "persona": "Những ngày mới bắt đầu tại vùng quê Hải Phòng, anh thức dậy trước khi mặt trời lên cao để chuẩn bị cho một ngày dài. Cuộc sống của anh gắn liền với nhịp điệu của gia đình bốn người, nơi tiếng cười và những bữa ăn ấm cúng là điểm tựa tinh thần. Anh thường dành buổi tối để thư giãn sau những giờ làm việc vất vả, tìm kiếm sự cân bằng giữa trách nhiệm và sở thích cá nhân. Những khoảnh khắc yên bình bên cạnh chiếc bàn làm việc nhỏ giúp anh lấy lại tinh thần cho ngày hôm sau.",
+    "hobbies_and_interests": "Dưới ánh đèn vàng, anh thường đọc những cuốn sách văn học để mở mang đầu óc. Các giải đấu eSports trực tuyến là nơi anh thử thách kỹ năng và kết bạn mới. Anh cũng đam mê múa khiêu vũ, tìm hiểu từng bước chân uyển chuyển và nhịp điệu. Những hoạt động này giúp anh cân bằng giữa trí tuệ và cảm xúc trong cuộc sống thường nhật."
+  },
+  {
+    "uuid": "6618f1a8-c7f3-52fd-b1da-ad92ef86f84d",
+    "sex": "Nam",
+    "age": 62,
+    "occupation": "Nghỉ hưu",
+    "zone": "Đô Thị",
+    "region": "Bắc Trung Bộ và Duyên hải miền Trung",
+    "persona": "Bầu không khí yên tĩnh trong căn hộ hai người của ông ở thị xã Đông Hà luôn phảng phất mùi hương trà nóng và sách cũ. Ông dành phần lớn thời gian sáng sớm để đọc báo và chăm sóc khu vườn nhỏ trước hiên nhà. Những ngày rảnh rỗi, ông thường ngồi nghe đài phát thanh để cập nhật thông tin thời sự. Ánh nắng chiều vàng hoe chiếu qua khe cửa sổ làm nổi bật bụi tre bay nhẹ nhàng trong không khí.",
+    "hobbies_and_interests": "Ông dành thời gian rảnh để sưu tầm và xem lại các vở tuồng hát bội kinh điển. Những màn diễn trang phục sặc sỡ và lời ca cổ truyền là niềm vui lớn của ông. Ông thường mời bạn bè cùng xem những màn trình diễn đặc sắc này. Tiếng trống phách dồn dập vang lên từ màn hình tivi."
+  },
+  {
+    "uuid": "394b177d-78a3-500c-be5d-76d65d6ebba1",
+    "sex": "Nữ",
+    "age": 20,
+    "occupation": "Đầu bếp",
+    "zone": "Đô Thị",
+    "region": "Đồng bằng sông Hồng",
+    "persona": "Buổi sáng tại Hà Nội bắt đầu bằng tiếng rao hàng xáo động bên ngoài căn hộ nhỏ. Cô bước ra khỏi nhà cùng ba người thân trong gia đình, hòa vào dòng người tấp nập trên những con phố cổ kính. Dù mới hai mươi tuổi, cô đã quen với nhịp sống hối hả và những quyết định nhanh chóng. Những buổi chiều muộn, cô thường ngồi lại bên ly trà sữa để nghỉ ngơi sau một ngày dài. Căn bếp gia đình luôn là nơi cô cảm thấy bình yên nhất sau những giờ làm việc. Cô giữ vững tinh thần lạc quan bất chấp những áp lực thường nhật của cuộc sống đô thị.",
+    "hobbies_and_interests": "Cô dành thời gian rảnh để chụp ảnh những góc khuất thú vị của phố cổ Hà Nội. Những buổi sáng cuối tuần, cô thường đi chợ sớm để tìm mua rau củ quả tươi ngon. Cô thích nghe các bài hát quan họ dịu dàng trong lúc nấu ăn tại nhà. Việc làm gốm thủ công giúp cô rèn luyện sự kiên nhẫn và tập trung tuyệt đối. Cô cũng tham gia các hoạt động cộng đồng nhỏ để kết nối với hàng xóm xung quanh. Bộ sưu tập tem bưu chính cũ kỹ luôn được cô bảo quản cẩn thận trong album da."
+  },
+  {
+    "uuid": "100b137f-bdcb-5949-a831-c4d219ca9474",
+    "sex": "Nữ",
+    "age": 36,
+    "occupation": "Kỹ sư phần mềm",
+    "zone": "Đô Thị",
+    "region": "Đồng bằng sông Hồng",
+    "persona": "Dù đang ở độ tuổi 36, cô vẫn duy trì nhịp sống năng động và cân bằng giữa công việc lẫn gia đình. Cô sống cùng các thành viên trong nhà tại Hà Nội, nơi không khí phố phường luôn nhộn nhịp. Những buổi tối, cô thường dành thời gian để thư giãn sau một ngày làm việc căng thẳng. Cuộc sống của cô trôi đi nhịp nhàng và gắn bó với cộng đồng xung quanh.",
+    "hobbies_and_interests": "Dù bận rộn với công việc, cô vẫn dành thời gian xem múa rối nước như một thú vui giải trí. Cô cũng thích đọc sách và tìm hiểu về các chủ đề mới mẻ trong đời sống. Những sở thích nhỏ này giúp cô cân bằng cảm xúc và mở rộng kiến thức. Cuộc sống của cô thêm phong phú nhờ những thú vui tinh thần."
+  },
+  {
+    "uuid": "0445612d-dbd6-5f31-989f-6f45b23c1120",
+    "sex": "Nữ",
+    "age": 41,
+    "occupation": "Nhân viên spa - làm đẹp",
+    "zone": "Đô Thị",
+    "region": "Đông Nam Bộ",
+    "persona": "Nguyễn Ngọc hiện đang sống tại Thành phố Đồng Nai với chồng trong một hộ gia đình nhỏ gọn. Ở tuổi 41, nhịp sống của cô gắn liền với công việc chăm sóc khách hàng tại spa và những thói quen đơn giản ở nhà. Cô không quá ồn ào hay hòa đồng, thường dành thời gian riêng tư để tĩnh tâm sau ngày dài. Cô cảm thấy yên tâm khi có sự hiện diện của người bạn đời bên cạnh. Sự hiện diện của chồng là nơi cô tìm về.",
+    "hobbies_and_interests": "Nguyễn Ngọc thường dành thời gian rảnh để đọc sách, đặc biệt là các tác phẩm văn học. Cô cũng thích cắm hoa, tạo ra những bó hoa nhỏ để trang trí cho ngôi nhà. Những sở thích này giúp cô tìm thấy sự bình yên và giảm bớt lo âu. Cô tìm thấy sự bình yên trong sách."
+  }
+]
