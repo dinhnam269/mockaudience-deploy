@@ -8,11 +8,17 @@ gửi lại kèm Command(resume=...) khi user duyệt/từ chối hành động 
 import logging
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import JSONResponse
+from langchain_core.exceptions import LangChainException
 from langgraph.types import Command
-from pydantic import BaseModel
+from openai import OpenAIError
+from pydantic import BaseModel, ValidationError
+from sqlalchemy.exc import ArgumentError, OperationalError
 
 from src.agents.graph import agent
-from src.models.schemas import ChatRequest, ChatResponse
+from src.config import get_settings
+from src.models.schemas import ChatRequest, ChatResponse, PersonaCreate, PersonaGenerateRequest, PersonaRead
+from src.services import persona_store
 
 logger = logging.getLogger("ai20k.api")
 
@@ -69,3 +75,54 @@ async def chat_resume(request: ResumeRequest) -> ChatResponse:
 async def agent_status():
     """Kiểm tra trạng thái agent."""
     return {"status": "ready", "agent": "LangGraph Agent v2.0"}
+
+
+@router.post(
+    "/personas/generate",
+    tags=["Personas"],
+    response_model=PersonaCreate,
+    responses={400: {"description": "Mô tả bị Guardrails từ chối"}},
+)
+def generate_persona_draft(request: PersonaGenerateRequest) -> PersonaCreate | JSONResponse:
+    """Dùng Meta-Agent của TV1 để sinh hồ sơ nháp cho người dùng chỉnh sửa."""
+    try:
+        # Áp giới hạn của schema chung lên nội dung đã bỏ khoảng trắng hai đầu.
+        description = PersonaGenerateRequest(description=request.description.strip()).description
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail="Mô tả Persona quá ngắn sau khi bỏ khoảng trắng.") from exc
+    if not get_settings().openai_api_key.strip():
+        raise HTTPException(status_code=503, detail="Meta-Agent chưa được cấu hình.")
+
+    try:
+        # Client OpenAI của TV1 được tạo khi import. Chỉ nạp khi cần sinh Persona.
+        from src.agents.meta_agent import generate_persona
+
+        return generate_persona(description)
+    except (LangChainException, OpenAIError, ValueError) as exc:
+        # Meta-Agent báo từ chối bằng ValueError(reason). Đối chiếu đúng thông điệp
+        # của Guardrails hiện có để phân biệt với ValueError khi provider trả sai schema.
+        if isinstance(exc, ValueError) and exc.args == ("Phát hiện Prompt Injection ở trường description",):
+            return JSONResponse(
+                status_code=400,
+                content={"detail": "Phát hiện nội dung chứa Prompt Injection", "field": "description"},
+            )
+        logger.warning("Generate Persona failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Chưa tạo được Persona. Vui lòng thử lại.") from exc
+
+
+@router.post("/personas", tags=["Personas"], response_model=PersonaRead, status_code=201)
+def create_persona(request: PersonaCreate) -> PersonaRead:
+    """Lưu Persona đã chỉnh sửa dưới dạng bản nháp."""
+    try:
+        return persona_store.save_draft(request)
+    except (ArgumentError, OperationalError) as exc:
+        raise HTTPException(status_code=503, detail="PostgreSQL tạm thời không khả dụng.") from exc
+
+
+@router.get("/personas", tags=["Personas"], response_model=list[PersonaRead])
+def get_personas() -> list[PersonaRead]:
+    """Đọc danh sách Persona mẫu và nháp cho giao diện demo G2."""
+    try:
+        return persona_store.list_personas()
+    except (ArgumentError, OperationalError) as exc:
+        raise HTTPException(status_code=503, detail="PostgreSQL tạm thời không khả dụng.") from exc
