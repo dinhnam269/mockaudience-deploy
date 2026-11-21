@@ -122,6 +122,13 @@ class UserRead(UserBase):
     id: int | str
 
 
+class InputSafetyError(BaseModel):
+    """Body chung cho lỗi Guardrails ở form Persona và Campaign."""
+
+    detail: str
+    field: Literal["description", "message"]
+
+
 # --- Persona ---
 
 
