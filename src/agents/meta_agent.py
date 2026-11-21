@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
+from src.agents.focus_group_guardrails import check_input_safety
 from src.models.schemas import PersonaCreate
 
 load_dotenv()
@@ -49,6 +50,9 @@ Tham khảo phong cách hồ sơ người Việt thực tế dưới đây:
 
 def generate_persona(description: str) -> PersonaCreate:
     """Nhận mô tả ngắn từ Marketer và sinh ra Persona hoàn chỉnh."""
+    is_safe, reason = check_input_safety(description, "description")
+    if not is_safe:
+        raise ValueError(reason)
     prompt = SYSTEM_PROMPT.format(few_shot=_load_few_shot_text())
     result = structured_llm.invoke([
         {"role": "system", "content": prompt},
