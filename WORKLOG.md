@@ -14,9 +14,9 @@ Ghi lại tất cả công việc đã làm theo ngày. Ai làm gì, kết quả
 | [TV1 - Bạn] | `AI-01`: Tải 10–20 mẫu đa dạng từ `nvidia/Nemotron-Personas-Vietnam` | ⬜ Todo | `data/nemotron_samples.json` | - |
 | [TV1 - Bạn] | `AI-02`: Viết `Meta-Agent` (few-shot Nemotron) + xuất 5–10 mẫu seed | ⬜ Todo | `meta_agent.py`, `data/seed_personas.json` | - |
 | [TV1 - Bạn] | `AI-03`: Dựng `LangGraph` Focus Group 3 vòng (Vòng 3 có nhãn `decision`) | ⬜ Todo | `focus_group_graph.py`, `test_cli.py` | - |
-| [TV2 - Tên] | `BE-01`: Dựng Postgres 6 bảng (`User`, `Persona`, `Campaign`, `Session`, `Message`, `Report`) + seed user | ⬜ Todo | Migration + `seed.py` | - |
-| [TV2 - Tên] | `BE-02`: Import `seed_personas.json` + viết API `POST /personas/generate`, `POST/GET /personas` | ⬜ Todo | 3 API `Persona` chạy trên `/docs` | - |
-| [TV2 - Tên] | `BE-03`: Viết `POST /campaigns` (validate 1–3 ảnh <= 5MB, 3–5 `Persona`, `description`) | ⬜ Todo | API `POST /campaigns` | - |
+| [TV2 - TranQuangHa] | `BE-01`: Dựng Postgres 6 bảng (`User`, `Persona`, `Campaign`, `Session`, `Message`, `Report`) + seed user | ✅ Done| Migration + `seed.py` | - |
+| [TV2 - TranQuangHa] | `BE-02`: Import `seed_personas.json` + viết API `POST /personas/generate`, `POST/GET /personas` | ✅ Done | Import 8 Persona mẫu, chạy lại thêm 0. Đã nghiệm thu trên Swagger việc sinh nháp bằng OpenAI thật, lưu và đọc lại Persona. | - |
+| [TV2 - TranQuangHa] | `BE-03`: Viết `POST /campaigns` (validate 1–3 ảnh <= 5MB, 3–5 `Persona`, `description`) | ⬜ Todo | API `POST /campaigns` | - |
 | [TV3 - Tên] | `FE-01`: Dựng Màn hình 1 (`/personas`: tạo bằng AI, form sửa, danh sách thư viện) | ⬜ Todo | Page `/personas` (mock data) | - |
 | [TV3 - Tên] | `FE-02`: Dựng Màn hình 2 (`/campaigns/new`: upload ảnh, mô tả, chọn 3–5 `Persona`) | ⬜ Todo | Page `/campaigns/new` (mock data) | - |
 
