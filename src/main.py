@@ -3,8 +3,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from src.api import session_control
 from src.api.routes import router
 from src.config import get_settings
+from src.services.session_runner import run_session
 
 
 @asynccontextmanager
@@ -31,7 +33,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.state.run_session = run_session
 app.include_router(router, prefix="/api/v1")
+app.include_router(session_control.router, prefix="/api/v1")
 
 
 @app.get("/health")

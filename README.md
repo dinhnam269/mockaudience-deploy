@@ -1,266 +1,184 @@
-# AI20K Agent Template
+# MockAudience — AI Focus Group Platform (Team P-167 · AIP-06)
 
-Template chính thức cho học viên VinUni AI20K Build Phase: cấu trúc dự án, code
-mẫu và hướng dẫn kỹ thuật để xây dựng một AI Agent hoàn chỉnh — từ kiến trúc,
-code, test cho đến deploy và nộp bài Demo Day.
+**MockAudience** là nền tảng mô phỏng thảo luận nhóm tập trung (**Multi-Agent Focus Group**) dành cho Marketer, cho phép kiểm thử nhanh ý tưởng sản phẩm, thông điệp quảng cáo, hình ảnh bao bì và mức giá trước khi chạy chiến dịch thực tế.
 
-Technical Guidebook: <https://phoenix.note.transformerlabs.ai/technical-book>
+Thay vì mất nhiều ngày tuyển đáp viên, hệ thống sử dụng bộ **Khách hàng ảo Việt Nam** (dựa trên dataset `nvidia/Nemotron-Personas-Vietnam`) tham gia thảo luận đa vòng, tự phản biện theo bối cảnh sống & túi tiền riêng (chống sycophancy), và tổng hợp báo cáo có **trích dẫn minh chứng thật (anti-hallucination)**.
 
-## Template có sẵn những gì
+---
 
-- **Cấu trúc thư mục tách lớp** — `agents/`, `api/`, `services/`, `models/` đã
-  chia sẵn, không phải bàn lại từ đầu.
-- **Code mẫu chạy được** — LangGraph agent (state, node, tool), FastAPI routes,
-  Pydantic settings, schema.
-- **Docker và CI** — Dockerfile multi-stage, `docker-compose.yml`, workflow
-  GitHub Actions chạy `ruff` + `pytest` khi push lên `main`/`develop` và khi mở
-  pull request vào `main`.
-- **Technical Guidebook 10 chương** trong `docs/guide/`, đồng thời đọc được
-  online.
-- **Checklist 10 deliverables** của Demo Day.
-- **AI usage logging** — hook cài sẵn cho 6 công cụ AI, log tự động gửi lên
-  grading server mỗi lần `git push`.
+## 1. Kiến trúc giải pháp & Tech Stack
 
-## Yêu cầu
+### Luồng xử lý Multi-Agent
+1. **Meta-Agent (`src/agents/meta_agent.py`)**: Sinh nhanh hồ sơ `PersonaCreate` chuẩn Việt Nam từ mô tả ngắn của Marketer (few-shot từ `data/nemotron_samples.json`).
+2. **Guardrails 2 lớp (`src/agents/focus_group_guardrails.py`)**:
+   - **Input Safety**: Lớp 1 rule-based + Lớp 2 `gpt-4o-mini` chặn Prompt Injection trên `description` và `message`.
+   - **Output Guardrails**: Kiểm tra độ dài, chặn giọng điệu trợ lý AI, chống lặp ý (Jaccard similarity `> 0.65`), tự động retry tối đa 3 lần khi lệch vai.
+3. **Focus Group Graph (`src/agents/focus_group_graph.py`)**: LangGraph điều phối 3–5 Persona thảo luận 1–5 vòng (hỗ trợ OpenAI Vision đọc ảnh sản phẩm), `moderator_node` dẫn dắt theo vòng không tốn token LLM, kiểm soát ngân sách theo `max_tokens`.
+4. **Insight Extractor & Citation Validator (`src/agents/insight_extractor.py`)**: Tóm tắt `overall_sentiment`, `pros`, `cons` kèm `citations` trỏ đúng `id` tin nhắn thật; Python thuần tính `purchase_intent_rate` và `decision_breakdown` (`buy` / `consider` / `not_buy`).
 
-- Python 3.11 (phiên bản CI đang dùng)
-- Git
-- Docker — tuỳ chọn, chỉ cần nếu chạy `docker compose`
+### Tech Stack thực tế
+- **Frontend**: Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS v4 (`frontend/`)
+- **Backend API**: FastAPI, Pydantic v2, Uvicorn (`src/main.py`, `src/api/`)
+- **AI Orchestration**: LangGraph, LangChain OpenAI (`gpt-4o-mini` + Vision), LangSmith Tracing
+- **Database**: PostgreSQL (SQLAlchemy + Alembic `migrations/`), hỗ trợ SQLite khi dev
+- **Quality & Eval**: Ruff, Pytest, `scripts/run_eval_evidences.py`
 
-## Bắt đầu
+---
 
-### 1. Clone repo của đội
-
-Khi đội được chốt, hệ thống tự sinh repo cho đội từ template này, nằm trong org
-GitHub của khoá bạn đang học và đặt tên theo mã đội. Copy URL ở trang đội trên
-Phoenix rồi clone về:
-
-```bash
-git clone https://github.com/<ORG-CỦA-KHOÁ>/<MÃ-ĐỘI>.git
-cd <MÃ-ĐỘI>
-```
-
-Không cần `rm -rf .git`, `git init` hay `git remote add`: repo sinh từ template
-đã bắt đầu bằng lịch sử riêng của đội và remote trỏ sẵn đúng chỗ. Chưa thấy repo
-của đội thì báo BTC — repo tự tạo nằm ngoài org sẽ không được chấm.
-
-### 2. Cài môi trường
-
-```bash
-python3.11 -m venv .venv
-source .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-```
-
-### 3. Cấu hình biến môi trường
-
-```bash
-cp .env.example .env
-```
-
-Mở `.env` và điền `OPENAI_API_KEY`. Riêng `AI_LOG_API_KEY`, mỗi thành viên tự
-tạo key riêng tại [dashboard Phoenix](https://phoenix.note.transformerlabs.ai/api-keys)
-rồi thay vào chỗ `<get-your-api-key-from-dashboard-phoenix>` — giá trị trong
-`.env.example` chỉ là placeholder, để nguyên thì log không vào được hệ thống chấm.
-
-### 4. Cài hook ghi log AI
-
-```bash
-bash scripts/setup_hooks.sh                                      # Linux / macOS / Git Bash
-powershell -ExecutionPolicy Bypass -File scripts\setup_hooks.ps1 # Windows PowerShell
-```
-
-Chạy một lần sau khi clone. Hook ghi lại prompt khi bạn dùng Claude Code, Cursor,
-Codex CLI, Gemini CLI, Antigravity hoặc GitHub Copilot, và cài pre-push hook để
-đẩy log lên server.
-
-### 5. Chạy server
-
-```bash
-uvicorn src.main:app --reload --port 8000
-```
-
-Swagger UI ở <http://localhost:8000/docs>. Hoặc dùng `make run`, `make test`,
-`make lint`, `make eval` (chạy agent qua golden dataset — không cần API key) — xem
-`Makefile`.
-
-## Cấu trúc thư mục
-
-```
-src/
-  agents/            LangGraph agent
-    graph.py         State graph (nodes + edges)
-    state.py         State schema (TypedDict)
-    nodes/           Node functions
-    tools/           Agent tools (@tool)
-  api/routes.py      FastAPI endpoints
-  models/schemas.py  Pydantic schemas
-  services/llm.py    LLM client
-  config.py          Pydantic Settings
-  main.py            App entry point
-tests/               pytest suite
-scripts/             Hook ghi log AI + installer
-docs/
-  guide/             Technical Guidebook (nguồn của bản online)
-  architecture_diagram.md
-eval/                Kết quả evaluation
-presentation/        Slide và video Demo Day
-.claude/ .codex/ .cursor/ .gemini/ .agents/ .github/hooks/
-                     Config hook cho từng công cụ
-.github/workflows/   CI
-Dockerfile           Multi-stage build
-docker-compose.yml   Chạy backend bằng Docker
-README_boilerplate.md  Khung README cho dự án của đội
-```
-
-## Technical Guidebook
-
-| Chương | Nội dung | Thời gian |
-|---|---|---|
-| 1 | Lời mở đầu — mục tiêu, cách sử dụng | 15 phút |
-| 2 | Khởi tạo dự án — clone, setup, git workflow | 4 giờ |
-| 3 | Thiết kế kiến trúc — 3-tier, diagram, ADR | 6 giờ |
-| 4 | LangGraph Agent — state, node, edge, tool, RAG | 8 giờ |
-| 5 | FastAPI — routes, validation, error handling, streaming | 6 giờ |
-| 6 | Giao diện — Next.js và Streamlit | 6 giờ |
-| 7 | DevOps — Docker, CI/CD, deploy, logging | 6 giờ |
-| 8 | Kiểm thử — unit test, integration test, RAGAS | 4 giờ |
-| 9 | Demo Day — 10 deliverables, checklist | 2 giờ |
-| 10 | Tài nguyên — khoá học, tài liệu, BMAD method | tham khảo |
-
-Đọc online tại <https://phoenix.note.transformerlabs.ai/technical-book>: đăng
-nhập bằng GitHub (đúng account đã được BTC mời vào org của khoá), chọn tab
-**Technical Book** ở sidebar trái. Bản offline nằm trong `docs/guide/`, mở được
-bằng bất kỳ markdown viewer nào.
-
-## 10 deliverables cho Demo Day
-
-| # | Deliverable | Vị trí | Template lo tới đâu |
-|---|---|---|---|
-| 1 | Source code | `src/` | Khung sẵn |
-| 2 | README | copy `README_boilerplate.md` thành `README.md` | Khung sẵn |
-| 3 | Architecture diagram | `docs/architecture_diagram.md` | Khung sẵn |
-| 4 | AI logs | LangSmith (3 biến môi trường) + auto AI usage logging | Cấu hình sẵn |
-| 5 | Live URL | deploy lên Render/Vercel | CI/CD sẵn |
-| 6 | Video demo | `presentation/` | Đội tự làm |
-| 7 | Pitch deck | `presentation/` | Đội tự làm |
-| 8 | Development journal | `JOURNAL.md` | Khung sẵn |
-| 9 | Worklog | `WORKLOG.md` | Khung sẵn |
-| 10 | Evaluation evidence | `eval/` | Đội tự làm |
-
-## Tech stack
-
-| Lớp | Công nghệ |
-|---|---|
-| Agent | LangGraph + LangChain 0.3 |
-| Backend | FastAPI 0.115 + Uvicorn |
-| LLM | OpenAI, mặc định `gpt-4o-mini` (đổi trong `src/config.py`) |
-| Giao diện | Next.js hoặc Streamlit (đội tự chọn, hướng dẫn ở chương 6) |
-| Lint / test | ruff + pytest 8 |
-| DevOps | Docker + GitHub Actions |
-
-## AI usage logging
-
-Mọi prompt được ghi vào `.ai-log/session.jsonl` và tự động gửi lên grading server
-ở bước pre-push.
-
-| Công cụ | Cấu hình | Thời điểm ghi |
-|---|---|---|
-| Claude Code | `.claude/settings.json` | mỗi prompt (`UserPromptSubmit`) |
-| Cursor | `.cursor/hooks.json` | mỗi prompt và khi dừng |
-| OpenAI Codex CLI | `.codex/hooks.json` | mỗi prompt và khi dừng (hỗ trợ cả Windows qua `commandWindows`) |
-| Gemini CLI | `.gemini/settings.json` | mỗi lượt agent chạy |
-| GitHub Copilot | `.github/hooks/hooks.json` | mỗi prompt và cuối session |
-| Antigravity IDE | `.agents/hooks.json` | mỗi prompt, kèm lần quét lại lúc `git push` |
-
-Dùng ChatGPT hay công cụ web khác thì log thủ công:
-
-```bash
-bash scripts/_pyrun.sh scripts/log_manual.py --tool chatgpt --prompt "What you asked"
-```
-
-### Luồng hoạt động
-
-Log đi qua hai chặng: **ghi** (mỗi khi bạn dùng AI) và **gửi** (mỗi khi bạn `git push`).
+## 2. Architecture Diagram
 
 ```mermaid
 flowchart LR
-    subgraph S1["Chặng 1 · GHI — mỗi khi dùng AI"]
-        A["Công cụ AI<br/>Claude Code, Cursor, Codex,<br/>Gemini CLI, Copilot, Antigravity"]
-        B["Hook trong repo<br/>gọi scripts/log_hook.py"]
-        C[".ai-log/session.jsonl<br/>mỗi event một dòng JSON"]
-        A -- "prompt · gọi tool · kết thúc lượt" --> B
-        B -- "chuẩn hoá, ghi 1 dòng" --> C
+    UI["Marketer (Next.js Frontend)"] <-->|REST JSON / Multipart| API["FastAPI Backend + Budget Gate"]
+    API <--> DB[("Database (PostgreSQL / SQLite)")]
+    API --> IN["input_safety (Rule-based + LLM)"]
+
+    IN -->|Safe| META["Meta-Agent (Sinh Persona)"]
+    IN -->|Safe| MOD["Moderator Node (Hardcode theo vòng)"]
+
+    subgraph LG["LangGraph Pipeline"]
+        MOD --> PA["Persona Agents (Vision + Roleplay)"]
+        PA <-->|Retry tối đa 3 lần| GR["Guardrails 2 lớp (Rule-based + Judge)"]
+        PA -->|Hoàn tất / Chạm max_tokens| IE["Insight Extractor + Citation Validator"]
     end
 
-    subgraph S2["Chặng 2 · GỬI — mỗi lần git push"]
-        D["git pre-push hook<br/>(cài bằng setup_hooks)"]
-        E["scripts/submit_log.py<br/>đọc token trong .env<br/>gửi lô 500 dòng"]
-        F[".ai-log/archive/<br/>log đã gửi"]
-        G["Gửi lỗi: giữ lại trong<br/>session.jsonl, gửi lần push sau"]
-        D --> E
-        E -- "thành công" --> F
-        E -- "lỗi mạng / token" --> G
-    end
-
-    subgraph S3["Hệ thống chấm"]
-        H["POST /api/ingest<br/>xác định đội bằng token"]
-        I["Kho log · Dashboard"]
-        H -- "loại bản trùng" --> I
-    end
-
-    C -- "đọc session.jsonl" --> E
-    E -- "Authorization: Bearer &lt;AI_LOG_API_KEY&gt;" --> H
+    META <--> OAI["OpenAI API (gpt-4o-mini)"]
+    PA <--> OAI
+    IE <--> OAI
+    NEMO[("nvidia/Nemotron-Personas-Vietnam")] --> META
+    NEMO --> DB
+    IE --> API
 ```
 
-Một số điểm cần nắm:
+---
 
-- Hook chỉ ghi khi repo có remote `origin`; không có `origin` thì event bị bỏ qua
-  (không gắn được với đội nào).
-- Token `AI_LOG_API_KEY` trong `.env` quyết định log thuộc đội nào. Trường `repo`,
-  `student` trong log chỉ để đối chiếu, không dùng để xác định đội.
-- `git push` không bao giờ bị chặn vì lỗi gửi log: log lỗi được giữ lại và gửi lại
-  ở lần push sau.
+## 3. Cấu trúc thư mục chính
 
-#### Chuyện gì xảy ra khi push
-
-```mermaid
-sequenceDiagram
-    actor U as Thành viên đội
-    participant P as git pre-push
-    participant S as submit_log.py
-    participant L as .ai-log/
-    participant API as /api/ingest
-
-    U->>P: git push
-    P->>P: log_antigravity.py --auto ghi thêm prompt Antigravity (nếu có)
-    P->>S: chạy submit_log.py
-    S->>L: đổi tên session.jsonl thành session.pending.*.jsonl
-    Note over L: Event mới phát sinh lúc này ghi vào session.jsonl mới,<br/>không lẫn vào lô đang gửi
-    S->>API: POST tối đa 500 dòng, header Authorization: Bearer <AI_LOG_API_KEY>
-    alt Gửi thành công
-        API-->>S: 202 Accepted (accepted, duplicates)
-        S->>L: chép file pending vào archive/YYYY-MM-DD.jsonl, xoá file pending
-        S->>L: quá 500 dòng thì phần dư trả lại session.jsonl
-        Note over L: Phần dư gửi ở lần push sau
-    else Lỗi mạng / 401 / 403
-        S->>L: trả toàn bộ file pending lại session.jsonl
-        Note over L: Lần push sau tự gửi lại
-    end
-    P-->>U: push tiếp tục bình thường (exit 0)
+```text
+├── frontend/                  # Next.js 15 App Router (UI /personas, /campaigns/new, /sessions/[id])
+│   ├── app/                   # Các trang App Router
+│   ├── components/            # AppShell (Sidebar, Top Header, 4-step Stepper)
+│   └── lib/                   # api.ts (Real API + Mock switch) & mockData.ts
+├── src/
+│   ├── main.py                # FastAPI entrypoint (/api/v1, /health)
+│   ├── config.py              # Pydantic Settings đọc từ .env
+│   ├── models/schemas.py      # Pydantic v2 schemas (Persona, Campaign, Session, Message, Report)
+│   ├── api/                   # routes.py, session_budget.py, session_control.py
+│   ├── agents/                # meta_agent.py, focus_group_graph.py, focus_group_guardrails.py, insight_extractor.py
+│   └── services/              # database.py, persona_store.py, campaign_store.py, session_store.py, session_runner.py
+├── migrations/                # Alembic migrations cho PostgreSQL
+├── scripts/                   # seed.py, run_eval_evidences.py & các CLI test
+├── data/                      # seed_personas.json, nemotron_samples.json
+└── docs/                      # brief.md, prd.md, ui-flow.md, EVAL_EVIDENCES.md
 ```
 
-## Đóng góp
+---
 
-Repo này là open source. Đọc [CONTRIBUTING.md](CONTRIBUTING.md) trước khi mở PR.
+## 4. Hướng dẫn cài đặt & chạy (Setup Instructions)
 
-Nội dung trong `docs/guide/` là nguồn của Technical Book và được đồng bộ lên bản
-online, nên mọi thay đổi ở đó cần review của
-[@AI20K-Build-Phase/book-maintainers](https://github.com/orgs/AI20K-Build-Phase/teams/book-maintainers)
-— xem [.github/CODEOWNERS](.github/CODEOWNERS).
+### A. Backend (FastAPI + LangGraph)
 
-Báo lỗ hổng bảo mật theo [SECURITY.md](SECURITY.md), đừng mở public issue.
+1. **Tạo virtual environment & cài dependencies:**
+   ```bash
+   python3 -m venv .venv
+   source .venv/bin/activate
+   pip install -r requirements.txt
+   ```
+2. **Cấu hình biến môi trường:**
+   ```bash
+   cp .env.example .env
+   # Mở .env và điền OPENAI_API_KEY, DATABASE_URL thực tế của bạn
+   ```
+3. **Chạy migration & seed dữ liệu mẫu (Users + Personas):**
+   ```bash
+   alembic upgrade head
+   PYTHONPATH=. python scripts/seed.py
+   ```
+4. **Khởi động Backend server:**
+   ```bash
+   uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
+   ```
+   Kiểm tra healthcheck tại `http://localhost:8000/health` hoặc Swagger UI tại `http://localhost:8000/docs`.
 
-## License
+### B. Frontend (Next.js)
 
-[MIT](LICENSE) — dùng tự do cho mục đích giáo dục.
+1. **Di chuyển vào thư mục `frontend/` & cài packages:**
+   ```bash
+   cd frontend
+   npm install
+   ```
+2. **Tạo file `frontend/.env.local` kết nối Backend thật:**
+   ```env
+   NEXT_PUBLIC_USE_MOCK=false
+   NEXT_PUBLIC_API_URL=http://localhost:8000
+   ```
+   *(Đặt `NEXT_PUBLIC_USE_MOCK=true` nếu muốn xem trước giao diện bằng dữ liệu giả lập trên trình duyệt mà không cần bật Backend.)*
+3. **Chạy Frontend development server:**
+   ```bash
+   npm run dev
+   ```
+   Truy cập `http://localhost:3000` (tự động điều hướng về `/personas`).
+
+---
+
+## 5. Bảng biến môi trường (Environment Variables)
+
+| Biến | Vị trí | Giá trị mẫu | Mô tả |
+| :--- | :--- | :--- | :--- |
+| `OPENAI_API_KEY` | `.env` | `sk-...` | API key OpenAI dùng cho Meta-Agent, Persona Vision, Guardrails và Insight Extractor |
+| `MODEL_CLASSIFY` | `.env` | `gpt-4o-mini` | Model chính dùng cho toàn bộ pipeline MockAudience để tối ưu chi phí |
+| `DATABASE_URL` | `.env` | `postgresql://user:pass@localhost:5432/mockaudience` | Chuỗi kết nối PostgreSQL (hoặc `sqlite:///./data/app.db` khi dev local) |
+| `LANGCHAIN_TRACING_V2` | `.env` | `true` | Bật/tắt tracing luồng LangGraph lên LangSmith |
+| `NEXT_PUBLIC_API_URL` | `frontend/.env.local` | `http://localhost:8000` | URL gốc của FastAPI Backend |
+| `NEXT_PUBLIC_USE_MOCK` | `frontend/.env.local` | `false` | Công tắc bật (`true`) / tắt (`false`) chế độ Mock Data trên Frontend |
+
+---
+
+## 6. Sample Queries & Testing
+
+### A. Chạy các script CLI kiểm tra từng module AI
+
+```bash
+# 1. Test Meta-Agent sinh Persona từ mô tả ngắn
+PYTHONPATH=. python src/agents/meta_agent.py
+
+# 2. Test Guardrails 2 lớp (chặn Prompt Injection & retry khi AI thoát vai)
+PYTHONPATH=. python scripts/test_guardrails_cli.py
+
+# 3. Test Focus Group Graph (3 Personas x 3 vòng, có OpenAI Vision)
+PYTHONPATH=. python scripts/test_focus_group_cli.py
+
+# 4. Test Insight Extractor & Citation Validator (9 messages mẫu)
+PYTHONPATH=. python scripts/test_insight_cli.py
+
+# 5. Chạy bộ Eval tổng hợp 5 test case thực tế
+PYTHONPATH=. python scripts/run_eval_evidences.py
+```
+
+Kết quả chạy thực tế (không mock) của 5 test case được ghi nhận đầy đủ tại: **[docs/EVAL_EVIDENCES.md](docs/EVAL_EVIDENCES.md)** (`5/5 PASS`).
+
+### B. Ví dụ `curl` gọi API Backend
+
+**1. Sinh Persona nháp bằng AI (`POST /api/v1/personas/generate`):**
+```bash
+curl -X POST http://localhost:8000/api/v1/personas/generate \
+  -H "Content-Type: application/json" \
+  -d '{"description": "Nam sinh viên IT 21 tuổi ở TP.HCM, hay săn sale, ngại đồ đắt"}'
+```
+
+**2. Ước tính ngân sách phiên thảo luận (`POST /api/v1/sessions/estimate`):**
+```bash
+curl -X POST http://localhost:8000/api/v1/sessions/estimate \
+  -H "Content-Type: application/json" \
+  -H "X-User-Id: 1" \
+  -H "X-User-Role: marketer" \
+  -d '{"campaign_id": 1, "rounds": 3}'
+```
+
+**3. Bắt đầu chạy phiên thảo luận (`POST /api/v1/sessions/{id}/start`):**
+```bash
+curl -X POST http://localhost:8000/api/v1/sessions/1/start \
+  -H "X-User-Id: 1" \
+  -H "X-User-Role: marketer"
+```
+*(Lưu ý: cần gọi `POST /api/v1/sessions/1/confirm-budget` trước khi gọi `/start`.)*
