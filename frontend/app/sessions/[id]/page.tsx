@@ -145,6 +145,7 @@ export default function SessionDetailPage() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [maxTokensInput, setMaxTokensInput] = useState<number>(0);
   const [isStarting, setIsStarting] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -198,11 +199,14 @@ export default function SessionDetailPage() {
     try {
       const sess = await getSession(sessionId);
       setSession(sess);
+      setMaxTokensInput(sess.estimated_tokens);
       void loadSessionMeta(sess);
 
       if (sess.budget_confirmed || sess.status !== "created") {
-        const msgs = await getSessionMessages(sessionId).catch(() => []);
-        setMessages(msgs);
+        const res = await getSessionMessages(sessionId).catch(() => null);
+        if (res) {
+          setMessages(res.messages);
+        }
       }
       if (sess.status === "completed") {
         await fetchReport();
@@ -226,13 +230,19 @@ export default function SessionDetailPage() {
 
     const timer = setInterval(async () => {
       try {
-        const [latestSession, latestMessages] = await Promise.all([
-          getSession(sessionId),
-          getSessionMessages(sessionId),
-        ]);
-        setSession(latestSession);
-        setMessages(latestMessages);
-        if (latestSession.status === "completed") {
+        const msgRes = await getSessionMessages(sessionId);
+        setMessages(msgRes.messages);
+        setSession((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: msgRes.status,
+                token_used: msgRes.token_used,
+                estimated_tokens: msgRes.estimated_tokens,
+              }
+            : prev,
+        );
+        if (msgRes.status === "completed") {
           void fetchReport();
         }
       } catch {
@@ -245,13 +255,19 @@ export default function SessionDetailPage() {
 
   async function handleConfirmAndStart() {
     setActionError(null);
+    if (!Number.isFinite(maxTokensInput) || maxTokensInput < 1000) {
+      setActionError("Token tối đa phải từ 1.000 trở lên.");
+      return;
+    }
     setIsStarting(true);
     try {
-      await confirmSessionBudget(sessionId);
+      await confirmSessionBudget(sessionId, maxTokensInput);
       const started = await startSession(sessionId);
       setSession(started);
-      const msgs = await getSessionMessages(sessionId).catch(() => []);
-      setMessages(msgs);
+      const res = await getSessionMessages(sessionId).catch(() => null);
+      if (res) {
+        setMessages(res.messages);
+      }
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Không thể bắt đầu phiên thảo luận.");
     } finally {
@@ -344,13 +360,22 @@ export default function SessionDetailPage() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4">
-                <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                <label
+                  htmlFor="max-tokens-input"
+                  className="flex items-center gap-1.5 text-xs font-medium text-slate-500"
+                >
                   <Cpu className="h-3.5 w-3.5" />
                   <span>Token tối đa</span>
-                </div>
-                <div className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">
-                  {session.estimated_tokens.toLocaleString("vi-VN")}
-                </div>
+                </label>
+                <input
+                  id="max-tokens-input"
+                  type="number"
+                  min={1000}
+                  step={1000}
+                  value={maxTokensInput}
+                  onChange={(e) => setMaxTokensInput(Number(e.target.value) || 0)}
+                  className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xl font-bold tracking-tight text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                />
               </div>
 
               <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4">
@@ -358,8 +383,8 @@ export default function SessionDetailPage() {
                   <Coins className="h-3.5 w-3.5" />
                   <span>Chi phí tối đa</span>
                 </div>
-                <div className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">
-                  ${Number(session.estimated_cost_usd).toFixed(4)}
+                <div className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+                  ${((Math.max(0, maxTokensInput) * 0.6) / 1_000_000).toFixed(4)}
                 </div>
               </div>
             </div>
