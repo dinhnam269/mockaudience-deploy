@@ -249,6 +249,15 @@ class MessageRead(BaseModel):
     created_at: datetime
 
 
+class SessionMessagesRead(BaseModel):
+    """Ảnh chụp trạng thái Session và transcript cho mỗi lần polling."""
+
+    status: SessionStatus
+    token_used: int
+    estimated_tokens: int
+    messages: list[MessageRead]
+
+
 class AgentTurnOutput(BaseModel):
     """Structured output for persona_agent in the final round."""
 
