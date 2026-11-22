@@ -1,15 +1,14 @@
 """Persist Persona profiles on the PostgreSQL table created by BE-01."""
 
-from functools import lru_cache
 from pathlib import Path
 
 from pydantic import TypeAdapter
-from sqlalchemy import create_engine, text
-from sqlalchemy.engine import Engine, make_url
-from sqlalchemy.exc import ArgumentError
+from sqlalchemy import text
+from sqlalchemy.engine import Engine
 
 from src.config import get_settings
 from src.models.schemas import PersonaCreate, PersonaRead
+from src.services.database import get_postgres_engine
 
 # Chỉ ghép tên cột cố định từ migration; mọi giá trị đều đi qua tham số SQL.
 _COLUMNS = (
@@ -36,29 +35,20 @@ _INSERT_SEED = text(f"{_INSERT} ON CONFLICT (source_uuid) DO NOTHING RETURNING i
 _LIST = text(f"SELECT id, {_COLUMN_LIST} FROM public.personas ORDER BY id")
 
 
-@lru_cache(maxsize=1)
-def _get_engine(database_url: str) -> Engine:
-    """Khởi tạo pool khi có request cần DB để app vẫn khởi động độc lập."""
-    url = make_url(database_url)
-    if url.get_backend_name() != "postgresql":
-        raise ArgumentError("Persona yêu cầu DATABASE_URL trỏ tới PostgreSQL.")
-    return create_engine(url, pool_pre_ping=True, hide_parameters=True, connect_args={"connect_timeout": 5})
-
-
 def save_draft(persona: PersonaCreate) -> PersonaRead:
     """Lưu bản nháp sau khi người dùng chỉnh sửa và trả về ID từ PostgreSQL."""
     values = persona.model_dump()
     # Luồng lưu của Marketer luôn tạo nháp và giữ source_uuid riêng cho mẫu Nemotron.
     values.update(status="draft", source_uuid=None)
 
-    with _get_engine(get_settings().database_url).begin() as connection:
+    with get_postgres_engine(get_settings().database_url).begin() as connection:
         row = connection.execute(_INSERT_DRAFT, values).mappings().one()
         return PersonaRead.model_validate(dict(row))
 
 
 def list_personas() -> list[PersonaRead]:
     """Đọc các mẫu và bản nháp đã lưu theo hợp đồng demo G2."""
-    with _get_engine(get_settings().database_url).connect() as connection:
+    with get_postgres_engine(get_settings().database_url).connect() as connection:
         rows = connection.execute(_LIST).mappings()
         return [PersonaRead.model_validate(dict(row)) for row in rows]
 

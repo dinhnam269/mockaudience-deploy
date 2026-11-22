@@ -175,3 +175,21 @@ async def test_create_and_list_persona_use_database_results(client, monkeypatch,
     save.assert_called_once_with(persona_profile)
     assert listed.status_code == 200
     assert listed.json() == [saved.model_dump()]
+
+
+async def test_campaign_openapi_exposes_file_picker_and_form_examples(client):
+    response = await client.get("/openapi.json")
+    assert response.status_code == 200
+    spec = response.json()
+    campaign = spec["paths"]["/api/v1/campaigns"]["post"]
+    upload = campaign["requestBody"]["content"]["multipart/form-data"]
+    schema_name = upload["schema"]["$ref"].rsplit("/", maxsplit=1)[-1]
+    fields = spec["components"]["schemas"][schema_name]["properties"]
+
+    # Swagger UI dùng format binary của từng phần tử để dựng nút chọn ảnh.
+    assert fields["files"]["items"]["format"] == "binary"
+    assert upload["encoding"]["persona_ids"] == {"style": "form", "explode": True}
+    persona_example = fields["persona_ids"]["examples"][0]
+    assert len(persona_example) == len(set(persona_example)) == 3
+    for name in ("product_name", "price", "message"):
+        assert fields[name]["examples"][0]
