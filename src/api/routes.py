@@ -19,6 +19,7 @@ from sqlalchemy.exc import ArgumentError, OperationalError
 
 from src.agents.focus_group_guardrails import check_input_safety
 from src.agents.graph import agent
+from src.api import session_budget
 from src.config import get_settings
 from src.models.schemas import (
     CampaignRead,
@@ -35,6 +36,7 @@ from src.services import campaign_store, persona_store
 logger = logging.getLogger("ai20k.api")
 
 router = APIRouter()
+router.include_router(session_budget.router)
 
 
 # Giới hạn thuộc hợp đồng upload, nên nằm cạnh phần xử lý multipart.
