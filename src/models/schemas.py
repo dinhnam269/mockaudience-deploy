@@ -7,10 +7,10 @@ silent fallback.
 """
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class ChatRequest(BaseModel):
@@ -122,13 +122,6 @@ class UserRead(UserBase):
     id: int | str
 
 
-class InputSafetyError(BaseModel):
-    """Body chung cho lỗi Guardrails ở form Persona và Campaign."""
-
-    detail: str
-    field: Literal["description", "message"]
-
-
 # --- Persona ---
 
 
@@ -197,21 +190,11 @@ class CampaignRead(CampaignCreate):
 # --- Session ---
 
 
-def _integer_value(value: object) -> object:
-    """Chấp nhận ID/số vòng dạng số nguyên hoặc chuỗi chữ số của giao diện."""
-    if type(value) is int or (isinstance(value, str) and value.isascii() and value.isdecimal()):
-        return value
-    raise ValueError("Cần một số nguyên.")
-
-
-SessionInteger = Annotated[int, BeforeValidator(_integer_value)]
-
-
 class SessionEstimateRequest(BaseModel):
     """Request payload for estimating focus-group session cost."""
 
-    campaign_id: SessionInteger = Field(ge=1, le=2_147_483_647)
-    rounds: SessionInteger = Field(default=3, ge=1, le=5)
+    campaign_id: int | str
+    rounds: int = Field(default=3, ge=1, le=5)
 
 
 class SessionRead(BaseModel):
