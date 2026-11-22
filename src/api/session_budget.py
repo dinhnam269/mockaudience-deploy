@@ -4,7 +4,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Path, Request
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, Header, HTTPException, Path, Request
+from pydantic import BaseModel, Field
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import ArgumentError, InterfaceError, OperationalError, TimeoutError
 
@@ -67,13 +68,33 @@ def estimate(request: SessionEstimateRequest, actor: Actor) -> SessionRead:
         return session
 
 
+@router.get("/{id}", response_model=SessionRead, responses=ERRORS)
+def get_session_detail(id: SessionId, actor: Actor) -> SessionRead:
+    """Đọc thông tin phiên để hiển thị bước xác nhận ngân sách và chi tiết phiên."""
+    with api_transaction(actor) as conn:
+        return require_session(conn, id, actor)
+
+
+class ConfirmBudgetRequest(BaseModel):
+    """Optional payload cho phép Marketer điều chỉnh trần token tối đa."""
+
+    max_tokens: int | None = Field(default=None, ge=1)
+
+
 @router.post("/{id}/confirm-budget", response_model=SessionRead, responses={**ERRORS, 409: CONFLICT})
-def confirm_budget(id: SessionId, actor: Actor) -> SessionRead:
+def confirm_budget(
+    id: SessionId,
+    actor: Actor,
+    request: Annotated[ConfirmBudgetRequest | None, Body()] = None,
+) -> SessionRead:
     """Cho phép gửi lại xác nhận khi người dùng vẫn đang ở bước duyệt."""
     with api_transaction(actor) as conn:
         session = require_session(conn, id, actor)
         if session.status != "created":
             raise HTTPException(409, "Chỉ xác nhận ngân sách khi phiên chưa chạy.")
+        max_tokens = request.max_tokens if request is not None else None
+        if max_tokens is not None:
+            return session_store.confirm_budget(conn, id, max_tokens=max_tokens)
         return session if session.budget_confirmed else session_store.confirm_budget(conn, id)
 
 

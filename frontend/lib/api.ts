@@ -110,6 +110,13 @@ export interface SessionRead {
   status: SessionStatus;
 }
 
+export interface SessionMessagesRead {
+  status: SessionStatus;
+  token_used: number;
+  estimated_tokens: number;
+  messages: MessageRead[];
+}
+
 export class ApiError extends Error {
   status: number;
   field?: string;
@@ -280,13 +287,22 @@ export async function getSession(sessionId: number | string): Promise<SessionRea
   });
 }
 
-export async function confirmSessionBudget(sessionId: number | string): Promise<SessionRead> {
+export async function confirmSessionBudget(
+  sessionId: number | string,
+  maxTokens?: number,
+): Promise<SessionRead> {
   if (USE_MOCK) {
     await delay(200);
-    return mockUpdateSession(sessionId, { budget_confirmed: true });
+    const patch: Partial<SessionRead> = { budget_confirmed: true };
+    if (maxTokens && maxTokens > 0) {
+      patch.estimated_tokens = maxTokens;
+      patch.estimated_cost_usd = Number(((maxTokens * 0.6) / 1_000_000).toFixed(4));
+    }
+    return mockUpdateSession(sessionId, patch);
   }
   return apiFetch<SessionRead>(`/sessions/${sessionId}/confirm-budget`, {
     method: "POST",
+    ...(maxTokens !== undefined ? { body: JSON.stringify({ max_tokens: maxTokens }) } : {}),
   });
 }
 
@@ -310,11 +326,18 @@ export async function stopSession(sessionId: number | string): Promise<SessionRe
   });
 }
 
-export async function getSessionMessages(sessionId: number | string): Promise<MessageRead[]> {
+export async function getSessionMessages(sessionId: number | string): Promise<SessionMessagesRead> {
   if (USE_MOCK) {
-    return mockGetSessionMessages(sessionId);
+    const messages = mockGetSessionMessages(sessionId);
+    const latestSession = mockGetSession(sessionId);
+    return {
+      status: latestSession.status,
+      token_used: latestSession.token_used,
+      estimated_tokens: latestSession.estimated_tokens,
+      messages,
+    };
   }
-  return apiFetch<MessageRead[]>(`/sessions/${sessionId}/messages`, {
+  return apiFetch<SessionMessagesRead>(`/sessions/${sessionId}/messages`, {
     method: "GET",
     cache: "no-store",
   });

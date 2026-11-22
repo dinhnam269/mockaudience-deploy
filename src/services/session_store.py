@@ -49,6 +49,11 @@ def owned_session(conn: Connection, session_id: int, viewer: Viewer) -> SessionR
     return SessionRead.model_validate(row) if row is not None else None
 
 
+def estimate_cost_usd(tokens: int) -> Decimal:
+    """Tính chi phí tối đa (USD) theo đơn giá output gpt-4o-mini ($0.60 / 1M tokens)."""
+    return round(tokens * Decimal("0.60") / 1_000_000, 4)
+
+
 def estimate_session(conn: Connection, request: SessionEstimateRequest, viewer: Viewer) -> SessionRead | None:
     """Ước tính theo số Persona thực tế của Campaign thuộc người gửi."""
     count = conn.execute(
@@ -57,11 +62,8 @@ def estimate_session(conn: Connection, request: SessionEstimateRequest, viewer: 
     ).scalar_one_or_none()
     if count is None:
         return None
-    # 1.300 = 1.000 token mỗi lượt + 30% retry. 1.500 token dành cho báo cáo.
-    tokens = count * request.rounds * 1300 + 1500
-    # Dự toán tối đa khi chưa biết tỷ lệ input/output: lấy giá output cao hơn
-    # của gpt-4o-mini trong eval/cost_benchmark.py (USD / một triệu token).
-    cost = round(tokens * Decimal("0.60") / 1_000_000, 4)
+    tokens = int(count * request.rounds * 4000 * 1.3 + 2000)
+    cost = estimate_cost_usd(tokens)
     row = (
         conn.execute(
             text("""
@@ -76,16 +78,31 @@ def estimate_session(conn: Connection, request: SessionEstimateRequest, viewer: 
     return SessionRead.model_validate(row)
 
 
-def confirm_budget(conn: Connection, session_id: int) -> SessionRead:
-    """Ghi cờ xác nhận trên phiên đã kiểm tra quyền và khóa."""
-    row = (
-        conn.execute(
-            text("UPDATE public.sessions SET budget_confirmed = true WHERE id = :id RETURNING *"),
-            {"id": session_id},
+def confirm_budget(conn: Connection, session_id: int, max_tokens: int | None = None) -> SessionRead:
+    """Ghi cờ xác nhận (và cập nhật trần token nếu có) trên phiên đã kiểm tra quyền và khóa."""
+    if max_tokens is not None and max_tokens > 0:
+        cost = estimate_cost_usd(max_tokens)
+        row = (
+            conn.execute(
+                text("""
+                UPDATE public.sessions
+                SET budget_confirmed = true, estimated_tokens = :max_tokens, estimated_cost_usd = :cost
+                WHERE id = :id RETURNING *
+            """),
+                {"id": session_id, "max_tokens": max_tokens, "cost": cost},
+            )
+            .mappings()
+            .one()
         )
-        .mappings()
-        .one()
-    )
+    else:
+        row = (
+            conn.execute(
+                text("UPDATE public.sessions SET budget_confirmed = true WHERE id = :id RETURNING *"),
+                {"id": session_id},
+            )
+            .mappings()
+            .one()
+        )
     return SessionRead.model_validate(row)
 
 

@@ -196,7 +196,7 @@ def persona_agent_node(state: FocusGroupState) -> dict:
         user_content.append(
             {
                 "type": "image_url",
-                "image_url": {"url": image_to_data_url(img_url)},
+                "image_url": {"url": image_to_data_url(img_url), "detail": "low"},
             }
         )
 
