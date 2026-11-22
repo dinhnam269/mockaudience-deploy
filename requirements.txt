@@ -4,6 +4,11 @@ uvicorn[standard]>=0.34.0
 pydantic>=2.13.0
 pydantic-settings>=2.7.0
 python-dotenv>=1.0.0
+python-multipart>=0.0.20
+
+# Database
+sqlalchemy>=2.0.0
+psycopg2-binary>=2.9.0
 python-multipart
 
 # AI / LangChain (pin floor theo phiên bản đã verify 2026-09 — xem cost-management.md về chọn model)
