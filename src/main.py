@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from src.api import session_control
 from src.api.routes import router
+from src.api.session_results import router as session_results_router
 from src.config import get_settings
 from src.services.session_runner import run_session
 
@@ -36,6 +37,9 @@ app.add_middleware(
 app.state.run_session = run_session
 app.include_router(router, prefix="/api/v1")
 app.include_router(session_control.router, prefix="/api/v1")
+
+
+app.include_router(session_results_router, prefix="/api/v1")
 
 
 @app.get("/health")

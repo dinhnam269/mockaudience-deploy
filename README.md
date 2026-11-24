@@ -6,6 +6,14 @@ Thay vì mất nhiều ngày tuyển đáp viên, hệ thống sử dụng bộ 
 
 ---
 
+## MVP Demo (Video End-to-End)
+
+[![MockAudience MVP Demo](https://img.youtube.com/vi/lD2J2Oogy1I/maxresdefault.jpg)](https://youtu.be/lD2J2Oogy1I)
+
+> Xem video demo trực tiếp trên YouTube: <https://youtu.be/lD2J2Oogy1I>
+
+---
+
 ## 1. Kiến trúc giải pháp & Tech Stack
 
 ### Luồng xử lý Multi-Agent
