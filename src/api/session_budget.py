@@ -11,12 +11,13 @@ from sqlalchemy.exc import ArgumentError, InterfaceError, OperationalError, Time
 
 from src.config import get_settings
 from src.models.schemas import SessionEstimateRequest, SessionRead, UserRole
-from src.services import session_store
+from src.services import auth_service, session_store
 from src.services.session_store import Viewer
 
 router = APIRouter(prefix="/sessions", tags=["Sessions"])
 SessionId = Annotated[int, Path(ge=1, le=2_147_483_647)]
 ERRORS = {
+    401: {"description": "Token không hợp lệ hoặc đã hết hạn"},
     403: {"description": "Sai vai trò"},
     404: {"description": "Không tìm thấy tài nguyên của người dùng"},
     503: {"description": "Dịch vụ tạm thời không khả dụng"},
@@ -27,8 +28,16 @@ CONFLICT = {"description": "Trạng thái phiên chưa phù hợp"}
 def viewer(
     user_id: Annotated[int, Header(alias="X-User-Id", ge=1, le=2_147_483_647)] = 1,
     role: Annotated[UserRole, Header(alias="X-User-Role")] = "marketer",
+    authorization: Annotated[str | None, Header(alias="Authorization")] = None,
 ) -> Viewer:
-    """Dùng cùng hai header và giá trị mặc định với API Campaign."""
+    """Ưu tiên Bearer token khi có; fallback về X-User-Id/X-User-Role cho Swagger và test cũ."""
+    if authorization is not None and authorization.strip():
+        try:
+            payload = auth_service.parse_bearer_header(authorization)
+        except auth_service.InvalidTokenError as exc:
+            raise HTTPException(401, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.") from exc
+        if payload is not None:
+            return Viewer(int(payload["sub"]), payload["role"])
     return Viewer(user_id, role)
 
 
