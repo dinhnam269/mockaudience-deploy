@@ -12,11 +12,19 @@ from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 from langgraph.graph import END, StateGraph
+from pydantic import BaseModel
 
 from src.agents.focus_group_guardrails import check_output_guardrails
-from src.models.schemas import AgentTurnOutput
+from src.models.schemas import AgentTurnOutput, EmotionType
 
 load_dotenv()
+
+
+class _IntermediateTurnOutput(BaseModel):
+    """Structured output cho các vòng thảo luận trước vòng cuối (tiết kiệm 1 request)."""
+
+    content: str
+    emotion: EmotionType = "neutral"
 
 
 class FocusGroupState(TypedDict, total=False):
@@ -207,10 +215,14 @@ def persona_agent_node(state: FocusGroupState) -> dict:
     ]
 
     if current_round < rounds:
-        ai_msg = llm.invoke(llm_messages)
-        content = str(ai_msg.content).strip()
+        structured_llm = llm.with_structured_output(_IntermediateTurnOutput, include_raw=True)
+        result = structured_llm.invoke(llm_messages)
+        parsed_mid: _IntermediateTurnOutput = result["parsed"]
+        raw_msg = result.get("raw")
+        content = parsed_mid.content.strip()
         decision = None
-        turn_tokens = _extract_total_tokens(ai_msg)
+        emotion: EmotionType = parsed_mid.emotion
+        turn_tokens = _extract_total_tokens(raw_msg)
     else:
         structured_llm = llm.with_structured_output(AgentTurnOutput, include_raw=True)
         result = structured_llm.invoke(llm_messages)
@@ -218,6 +230,7 @@ def persona_agent_node(state: FocusGroupState) -> dict:
         raw_msg = result.get("raw")
         content = parsed.content.strip()
         decision = parsed.decision
+        emotion = parsed.emotion
         turn_tokens = _extract_total_tokens(raw_msg)
 
     is_valid, reason = check_output_guardrails(content, persona, history)
@@ -234,6 +247,7 @@ def persona_agent_node(state: FocusGroupState) -> dict:
             "round_number": current_round,
             "content": f"{persona_name} đang suy nghĩ thêm...",
             "decision": decision,
+            "emotion": "neutral",
             "is_blocked": True,
             "retry_count": 3,
         }
@@ -244,6 +258,7 @@ def persona_agent_node(state: FocusGroupState) -> dict:
             "round_number": current_round,
             "content": content,
             "decision": decision,
+            "emotion": emotion,
             "is_blocked": False,
             "retry_count": retry_count,
         }
