@@ -9,6 +9,11 @@ from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
+from src.agents.llm_reliability import (
+    get_fallback_model_name,
+    get_langfuse_callbacks,
+    invoke_with_retry_and_fallback,
+)
 from src.models.schemas import DecisionBreakdown, ReportExtracted, ReportPoint
 
 load_dotenv()
@@ -20,6 +25,14 @@ def _get_extractor_llm() -> ChatOpenAI:
     """Khởi tạo model gpt-4o-mini (MODEL_CLASSIFY, temperature=0.0) cho insight_extractor."""
     return ChatOpenAI(
         model=os.getenv("MODEL_CLASSIFY", "gpt-4o-mini"),
+        temperature=0.0,
+    )
+
+
+def _get_fallback_extractor_llm() -> ChatOpenAI:
+    """Khởi tạo model dự phòng (MODEL_GENERATE, temperature=0.0) cho insight_extractor."""
+    return ChatOpenAI(
+        model=get_fallback_model_name(),
         temperature=0.0,
     )
 
@@ -103,39 +116,38 @@ def extract_insights(messages: list[dict[str, Any]]) -> dict[str, Any]:
     )
 
     llm = _get_extractor_llm()
+    fallback_llm = _get_fallback_extractor_llm()
     structured_llm = llm.with_structured_output(ReportExtracted, include_raw=True)
+    fallback_structured_llm = fallback_llm.with_structured_output(ReportExtracted, include_raw=True)
 
     llm_messages = [
         SystemMessage(content=system_prompt),
         HumanMessage(content=f"Biên bản thảo luận:\n{transcript_text}"),
     ]
 
-    max_retries = 2
+    callbacks = get_langfuse_callbacks()
+    config = {"callbacks": callbacks} if callbacks else None
     token_used = 0
-    report: ReportExtracted | None = None
-    last_error: Exception | None = None
 
-    for _attempt in range(max_retries + 1):
-        try:
-            result = structured_llm.invoke(llm_messages)
-            if isinstance(result, dict) and "parsed" in result:
-                token_used += _extract_total_tokens(result.get("raw"))
-                if result.get("parsing_error") is not None or result["parsed"] is None:
-                    raise ValueError(f"Lỗi parse structured output: {result.get('parsing_error')}")
-                parsed = result["parsed"]
-            else:
-                parsed = result
+    def _call_and_parse(runner: Any) -> ReportExtracted:
+        nonlocal token_used
+        result = runner.invoke(llm_messages, config=config)
+        if isinstance(result, dict) and "parsed" in result:
+            token_used += _extract_total_tokens(result.get("raw"))
+            if result.get("parsing_error") is not None or result["parsed"] is None:
+                raise ValueError(f"Lỗi parse structured output: {result.get('parsing_error')}")
+            parsed = result["parsed"]
+        else:
+            parsed = result
 
-            if not isinstance(parsed, ReportExtracted):
-                parsed = ReportExtracted.model_validate(parsed)
+        if not isinstance(parsed, ReportExtracted):
+            parsed = ReportExtracted.model_validate(parsed)
+        return parsed
 
-            report = parsed
-            break
-        except Exception as exc:  # noqa: BLE001
-            last_error = exc
-
-    if report is None:
-        raise RuntimeError(f"extract_insights thất bại sau {max_retries + 1} lần thử: {last_error}") from last_error
+    report = invoke_with_retry_and_fallback(
+        lambda: _call_and_parse(structured_llm),
+        lambda: _call_and_parse(fallback_structured_llm),
+    )
 
     validated_report = validate_citations(report, valid_message_ids)
     purchase_intent_rate, decision_breakdown = compute_purchase_metrics(messages)
