@@ -40,6 +40,10 @@ class Settings(BaseSettings):
     # Vector Store
     chroma_persist_dir: str = "./data/chroma"
 
+    # Auth (JWT HS256)
+    auth_secret_key: str = "dev-mockaudience-secret-change-in-prod"
+    auth_token_expire_hours: int = Field(default=24, ge=1, le=720)
+
 
 @lru_cache
 def get_settings() -> Settings:

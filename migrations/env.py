@@ -11,6 +11,8 @@ from src.config import get_settings
 url = make_url(get_settings().database_url)
 if url.get_backend_name() != "postgresql":
     raise ValueError("Đặt DATABASE_URL đến PostgreSQL trước khi chạy Alembic.")
+if url.drivername == "postgresql":
+    url = url.set(drivername="postgresql+psycopg2")
 
 if context.is_offline_mode():
     # --sql chỉ xuất câu lệnh để review, không mở kết nối DB.

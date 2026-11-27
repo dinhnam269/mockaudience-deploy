@@ -9,7 +9,7 @@ import logging
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, File, Form, Header, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 from langchain_core.exceptions import LangChainException
 from langgraph.types import Command
@@ -29,7 +29,6 @@ from src.models.schemas import (
     PersonaCreate,
     PersonaGenerateRequest,
     PersonaRead,
-    UserRole,
 )
 from src.services import campaign_store, persona_store
 
@@ -208,6 +207,7 @@ def get_personas() -> list[PersonaRead]:
     },
 )
 def create_campaign(
+    actor: session_budget.Actor,
     product_name: Annotated[CampaignText, Form(examples=["Bình giữ nhiệt 500 ml"])],
     price: Annotated[CampaignText, Form(examples=["189000 đ"])],
     message: Annotated[CampaignText, Form(examples=["Giữ nóng và lạnh suốt ngày"])],
@@ -222,8 +222,6 @@ def create_campaign(
     description: Annotated[
         str | None, Form(pattern=r"^[^\x00]*$", examples=[""], description="Có thể để trống.")
     ] = None,
-    user_id: Annotated[int, Header(alias="X-User-Id", ge=1, le=2_147_483_647)] = 1,
-    user_role: Annotated[UserRole, Header(alias="X-User-Role")] = "marketer",
 ) -> CampaignRead | JSONResponse:
     """Tạo Campaign và trả ID cho bước ước tính ngân sách."""
     images = _read_campaign_images(files)
@@ -246,8 +244,8 @@ def create_campaign(
 
     try:
         return campaign_store.save_campaign(
-            user_id=user_id,
-            user_role=user_role,
+            user_id=actor.user_id,
+            user_role=actor.role,
             product_name=product_name,
             description=description,
             price=price,
