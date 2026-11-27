@@ -1,3 +1,4 @@
+import re
 from functools import lru_cache
 from typing import Literal
 
@@ -39,6 +40,22 @@ class Settings(BaseSettings):
 
     # Vector Store
     chroma_persist_dir: str = "./data/chroma"
+
+    def parsed_cors_origins(self) -> tuple[list[str], str | None]:
+        """Tách danh sách origin chính xác và regex cho wildcard (VD: https://*.vercel.app)."""
+        exact: list[str] = []
+        regex_parts: list[str] = []
+        for raw in self.cors_origins.split(","):
+            origin = raw.strip()
+            if not origin:
+                continue
+            if "*" in origin:
+                escaped = re.escape(origin).replace(r"\*", r"[^/]+")
+                regex_parts.append(f"^{escaped}$")
+            else:
+                exact.append(origin)
+        origin_regex = "|".join(regex_parts) if regex_parts else None
+        return exact, origin_regex
 
 
 @lru_cache
