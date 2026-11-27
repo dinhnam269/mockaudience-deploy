@@ -3,17 +3,29 @@ import os
 from pathlib import Path
 from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
-from src.agents.focus_group_guardrails import check_input_safety
+
+from src.agents.focus_group_guardrails import check_input_quality, check_input_safety
+from src.agents.llm_reliability import (
+    get_fallback_model_name,
+    get_langfuse_callbacks,
+    invoke_with_retry_and_fallback,
+)
 from src.models.schemas import PersonaCreate
 
 load_dotenv()
 
-# 1. Khởi tạo model gpt-4o-mini và ép trả về đúng cấu trúc PersonaCreate
+# 1. Khởi tạo model gpt-4o-mini (primary) và model dự phòng (fallback)
 llm = ChatOpenAI(
     model=os.getenv("MODEL_CLASSIFY", "gpt-4o-mini"),
     temperature=0.7,
 )
 structured_llm = llm.with_structured_output(PersonaCreate)
+
+fallback_llm = ChatOpenAI(
+    model=get_fallback_model_name(),
+    temperature=0.7,
+)
+fallback_structured_llm = fallback_llm.with_structured_output(PersonaCreate)
 
 # 2. Đọc 2 mẫu từ AI-01 làm ví dụ (few-shot) cho AI hiểu bối cảnh Việt Nam
 SAMPLES_PATH = Path("data/nemotron_samples.json")
@@ -53,11 +65,20 @@ def generate_persona(description: str) -> PersonaCreate:
     is_safe, reason = check_input_safety(description, "description")
     if not is_safe:
         raise ValueError(reason)
+    is_quality_ok, quality_reason = check_input_quality(description, "persona")
+    if not is_quality_ok:
+        raise ValueError(quality_reason)
     prompt = SYSTEM_PROMPT.format(few_shot=_load_few_shot_text())
-    result = structured_llm.invoke([
+    messages = [
         {"role": "system", "content": prompt},
         {"role": "user", "content": f"Hãy tạo Persona từ mô tả sau:\n{description}"},
-    ])
+    ]
+    callbacks = get_langfuse_callbacks()
+    config = {"callbacks": callbacks} if callbacks else None
+    result = invoke_with_retry_and_fallback(
+        lambda: structured_llm.invoke(messages, config=config),
+        lambda: fallback_structured_llm.invoke(messages, config=config),
+    )
     result.source_uuid = None  # Tự tạo nên không gắn uuid của Nemotron
     result.status = "draft"
     return result
@@ -67,7 +88,7 @@ def enrich_nemotron_row(row: dict) -> PersonaCreate:
     """Chuyển 1 bản ghi thô từ Nemotron thành PersonaCreate đầy đủ."""
     raw_info = json.dumps(row, ensure_ascii=False)
     prompt = SYSTEM_PROMPT.format(few_shot="")
-    result = structured_llm.invoke([
+    messages = [
         {"role": "system", "content": prompt},
         {
             "role": "user",
@@ -78,7 +99,13 @@ def enrich_nemotron_row(row: dict) -> PersonaCreate:
                 f"{raw_info}"
             ),
         },
-    ])
+    ]
+    callbacks = get_langfuse_callbacks()
+    config = {"callbacks": callbacks} if callbacks else None
+    result = invoke_with_retry_and_fallback(
+        lambda: structured_llm.invoke(messages, config=config),
+        lambda: fallback_structured_llm.invoke(messages, config=config),
+    )
     result.source_uuid = row.get("uuid")
     result.status = "published"  # Mẫu seed sẵn cho thư viện
     return result
