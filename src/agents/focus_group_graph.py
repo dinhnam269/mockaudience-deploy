@@ -12,24 +12,11 @@ from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 from langgraph.graph import END, StateGraph
-from pydantic import BaseModel
 
 from src.agents.focus_group_guardrails import check_output_guardrails
-from src.agents.llm_reliability import (
-    get_fallback_model_name,
-    get_langfuse_callbacks,
-    invoke_with_retry_and_fallback,
-)
-from src.models.schemas import AgentTurnOutput, EmotionType
+from src.models.schemas import AgentTurnOutput
 
 load_dotenv()
-
-
-class _IntermediateTurnOutput(BaseModel):
-    """Structured output cho các vòng thảo luận trước vòng cuối (tiết kiệm 1 request)."""
-
-    content: str
-    emotion: EmotionType = "neutral"
 
 
 class FocusGroupState(TypedDict, total=False):
@@ -46,20 +33,14 @@ class FocusGroupState(TypedDict, total=False):
     max_tokens: int | None
     retry_count: int
     guardrail_feedback: str | None
-    interject_question: str | None
 
 
 def moderator_node(state: FocusGroupState) -> dict:
     """Sinh câu dẫn cho từng vòng thảo luận (hardcode để tiết kiệm token, không gọi LLM)."""
     rounds = state.get("rounds", 3)
     current_round = state.get("current_round", 1)
-    interject = (state.get("interject_question") or "").strip()
 
-    if interject:
-        round_prompt = f"Câu hỏi trọng tâm từ điều phối viên: {interject}"
-        if current_round >= rounds:
-            round_prompt += " Hãy trả lời trực tiếp câu hỏi này và chốt rõ quyết định (`buy` / `consider` / `not_buy`)."
-    elif rounds == 1:
+    if rounds == 1:
         round_prompt = (
             "Vòng thảo luận duy nhất: Hãy chia sẻ ấn tượng đầu tiên của bạn về thiết kế, "
             "thông điệp và mức giá của sản phẩm, đồng thời chốt rõ quyết định cuối cùng "
@@ -151,14 +132,6 @@ def _get_persona_llm() -> ChatOpenAI:
     )
 
 
-def _get_fallback_persona_llm() -> ChatOpenAI:
-    """Khởi tạo model dự phòng (MODEL_GENERATE) cho persona_agent_node."""
-    return ChatOpenAI(
-        model=get_fallback_model_name(),
-        temperature=0.7,
-    )
-
-
 def _format_history(messages: list[dict]) -> str:
     """Định dạng lịch sử thảo luận trước đó để đưa vào prompt."""
     if not messages:
@@ -203,12 +176,6 @@ def persona_agent_node(state: FocusGroupState) -> dict:
         "bằng tiếng Việt, đúng giọng điệu đời thường, tuyệt đối không nói giọng trợ lý AI hay văn mẫu."
     )
 
-    raw_doc_text = (campaign.get("document_text") or "").strip()
-    doc_section = (
-        f"\n- Tài liệu / Thông số đính kèm:\n{raw_doc_text[:4000]}\n"
-        if raw_doc_text
-        else ""
-    )
     feedback_note = (
         f"\n\nLưu ý sửa lỗi từ lượt trước: {guardrail_feedback}. Hãy trả lời lại tự nhiên, đúng vai nhân vật."
         if guardrail_feedback
@@ -219,8 +186,7 @@ def persona_agent_node(state: FocusGroupState) -> dict:
         f"- Tên sản phẩm: {campaign.get('product_name', '')}\n"
         f"- Mô tả: {campaign.get('description') or 'Không có'}\n"
         f"- Mức giá: {campaign.get('price', '')}\n"
-        f"- Thông điệp quảng cáo: {campaign.get('message', '')}"
-        f"{doc_section}\n\n"
+        f"- Thông điệp quảng cáo: {campaign.get('message', '')}\n\n"
         f"Diễn biến thảo luận trước đó:\n{_format_history(history)}\n\n"
         f"Câu hỏi từ điều phối viên:\n{round_prompt}{feedback_note}"
     )
@@ -235,39 +201,23 @@ def persona_agent_node(state: FocusGroupState) -> dict:
         )
 
     llm = _get_persona_llm()
-    fallback_llm = _get_fallback_persona_llm()
     llm_messages = [
         SystemMessage(content=system_content),
         HumanMessage(content=user_content),
     ]
-    callbacks = get_langfuse_callbacks()
-    config = {"callbacks": callbacks} if callbacks else None
 
     if current_round < rounds:
-        structured_llm = llm.with_structured_output(_IntermediateTurnOutput, include_raw=True)
-        fallback_structured = fallback_llm.with_structured_output(_IntermediateTurnOutput, include_raw=True)
-        result = invoke_with_retry_and_fallback(
-            lambda: structured_llm.invoke(llm_messages, config=config),
-            lambda: fallback_structured.invoke(llm_messages, config=config),
-        )
-        parsed_mid: _IntermediateTurnOutput = result["parsed"]
-        raw_msg = result.get("raw")
-        content = parsed_mid.content.strip()
+        ai_msg = llm.invoke(llm_messages)
+        content = str(ai_msg.content).strip()
         decision = None
-        emotion: EmotionType = parsed_mid.emotion
-        turn_tokens = _extract_total_tokens(raw_msg)
+        turn_tokens = _extract_total_tokens(ai_msg)
     else:
         structured_llm = llm.with_structured_output(AgentTurnOutput, include_raw=True)
-        fallback_structured = fallback_llm.with_structured_output(AgentTurnOutput, include_raw=True)
-        result = invoke_with_retry_and_fallback(
-            lambda: structured_llm.invoke(llm_messages, config=config),
-            lambda: fallback_structured.invoke(llm_messages, config=config),
-        )
+        result = structured_llm.invoke(llm_messages)
         parsed: AgentTurnOutput = result["parsed"]
         raw_msg = result.get("raw")
         content = parsed.content.strip()
         decision = parsed.decision
-        emotion = parsed.emotion
         turn_tokens = _extract_total_tokens(raw_msg)
 
     is_valid, reason = check_output_guardrails(content, persona, history)
@@ -284,7 +234,6 @@ def persona_agent_node(state: FocusGroupState) -> dict:
             "round_number": current_round,
             "content": f"{persona_name} đang suy nghĩ thêm...",
             "decision": decision,
-            "emotion": "neutral",
             "is_blocked": True,
             "retry_count": 3,
         }
@@ -295,7 +244,6 @@ def persona_agent_node(state: FocusGroupState) -> dict:
             "round_number": current_round,
             "content": content,
             "decision": decision,
-            "emotion": emotion,
             "is_blocked": False,
             "retry_count": retry_count,
         }
@@ -304,13 +252,11 @@ def persona_agent_node(state: FocusGroupState) -> dict:
 
     next_idx = idx + 1
     next_round = current_round
-    reset_interject = False
     if next_idx >= len(personas):
         next_idx = 0
         next_round += 1
-        reset_interject = True
 
-    out: dict[str, Any] = {
+    return {
         "messages": updated_messages,
         "current_speaker_idx": next_idx,
         "current_round": next_round,
@@ -318,9 +264,6 @@ def persona_agent_node(state: FocusGroupState) -> dict:
         "retry_count": 0,
         "guardrail_feedback": None,
     }
-    if reset_interject:
-        out["interject_question"] = None
-    return out
 
 
 def build_focus_group_graph():
@@ -350,7 +293,6 @@ def init_focus_group_state(
     personas: list[dict],
     rounds: int = 3,
     max_tokens: int | None = None,
-    interject_question: str | None = None,
 ) -> FocusGroupState:
     """Khởi tạo FocusGroupState chuẩn để gọi focus_group_graph.invoke() hoặc .stream()."""
     return {
@@ -365,6 +307,5 @@ def init_focus_group_state(
         "max_tokens": max_tokens,
         "retry_count": 0,
         "guardrail_feedback": None,
-        "interject_question": interject_question,
     }
 

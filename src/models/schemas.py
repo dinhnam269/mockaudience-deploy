@@ -100,7 +100,6 @@ PersonaStatus = Literal["draft", "published"]
 SessionStatus = Literal["created", "running", "stopped_budget", "stopped_user", "completed", "failed"]
 DecisionType = Literal["buy", "consider", "not_buy"]
 SentimentType = Literal["positive", "neutral", "negative"]
-EmotionType = Literal["positive", "neutral", "negative"]
 
 
 # --- User ---
@@ -245,7 +244,6 @@ class MessageRead(BaseModel):
     round_number: int
     content: str
     decision: DecisionType | None = None
-    emotion: EmotionType = "neutral"
     retry_count: int = 0
     is_blocked: bool = False
     created_at: datetime
@@ -265,7 +263,6 @@ class AgentTurnOutput(BaseModel):
 
     content: str
     decision: DecisionType
-    emotion: EmotionType = "neutral"
 
 
 # --- Report ---
