@@ -1,11 +1,17 @@
 .git
 .gitignore
 .env
+.env.*
+!.env.example
 .venv
+frontend
+node_modules
 __pycache__
 *.pyc
 .pytest_cache
 .ruff_cache
+data/app.db
+demo mvp.mov
 docs/
 presentation/
 eval/
@@ -14,3 +20,4 @@ eval/
 .dockerignore
 Dockerfile
 docker-compose.yml
+render.yaml
