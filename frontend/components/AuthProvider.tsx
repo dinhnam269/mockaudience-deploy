@@ -29,7 +29,8 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
-const PUBLIC_ROUTES = new Set(["/login", "/register"]);
+const PUBLIC_ROUTES = new Set(["/", "/guide", "/login", "/register"]);
+const AUTH_ONLY_ROUTES = new Set(["/login", "/register"]);
 const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK === "true";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -41,6 +42,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   const isPublicRoute = PUBLIC_ROUTES.has(pathname);
+  const isAuthOnlyRoute = AUTH_ONLY_ROUTES.has(pathname);
 
   useEffect(() => {
     let active = true;
@@ -104,10 +106,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!user && !isPublicRoute) {
       const nextQuery = pathname && pathname !== "/" ? `?next=${encodeURIComponent(pathname)}` : "";
       router.replace(`/login${nextQuery}`);
-    } else if (user && isPublicRoute) {
-      router.replace("/personas");
+    } else if (user && isAuthOnlyRoute) {
+      router.replace(user.role === "admin" ? "/admin" : "/personas");
     }
-  }, [isLoading, isPublicRoute, pathname, router, user]);
+  }, [isAuthOnlyRoute, isLoading, isPublicRoute, pathname, router, user]);
 
   const login = useCallback(async (payload: LoginPayload): Promise<UserRead> => {
     const res = await loginUser(payload);
@@ -119,9 +121,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const register = useCallback(async (payload: RegisterPayload): Promise<UserRead> => {
     const res = await registerUser(payload);
-    saveStoredAuth({ access_token: res.access_token, user: res.user });
-    setUser(res.user);
-    setToken(res.access_token);
     return res.user;
   }, []);
 
@@ -149,8 +148,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return (
     <AuthContext.Provider value={value}>
       {shouldGate ? (
-        <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+        <div className="flex min-h-screen items-center justify-center bg-[#f8f7ff] text-sm text-slate-500 dark:bg-[#090d1a] dark:text-slate-400">
+          <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600 dark:text-indigo-400" />
           <span>Đang kiểm tra phiên đăng nhập...</span>
         </div>
       ) : (

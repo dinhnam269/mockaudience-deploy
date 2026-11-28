@@ -45,7 +45,7 @@ const EMPTY_PERSONA: PersonaCreate = {
 };
 
 const INPUT_CLASS =
-  "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10";
+  "w-full rounded-lg border border-indigo-200/80 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400";
 
 export default function PersonasPage() {
   const [description, setDescription] = useState("");
@@ -189,8 +189,10 @@ export default function PersonasPage() {
     <AppShell breadcrumb="Khách hàng ảo" currentStep={1}>
       <div className="space-y-6">
         <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">Xây dựng Khách hàng ảo (Personas)</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+            Xây dựng Khách hàng ảo (Personas)
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             Mô tả chân dung đối tượng mục tiêu để Meta-Agent sinh hồ sơ chi tiết, chỉnh sửa và lưu vào thư viện.
           </p>
         </div>
@@ -199,10 +201,10 @@ export default function PersonasPage() {
           {/* CỘT TRÁI (55%) */}
           <div className="space-y-5">
             {/* Card Tạo nhanh bằng Meta-Agent */}
-            <section className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-xs">
+            <section className="rounded-2xl border border-indigo-100 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-slate-900">Tạo nhanh bằng Meta-Agent</h2>
-                <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Tạo nhanh bằng Meta-Agent</h2>
+                <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-950/50 dark:text-indigo-300">
                   gpt-4o-mini
                 </span>
               </div>
@@ -226,11 +228,11 @@ export default function PersonasPage() {
               )}
 
               <div className="mt-3.5 flex justify-end">
-                <button
+                  <button
                   type="button"
                   onClick={handleGenerate}
                   disabled={isGenerating}
-                  className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-sm font-medium text-white shadow-xs transition hover:from-indigo-500 hover:to-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
                   <span>{isGenerating ? "Đang tạo Persona..." : "Tạo Persona bằng AI"}</span>
@@ -239,8 +241,11 @@ export default function PersonasPage() {
             </section>
 
             {/* Card Form chi tiết */}
-            <form onSubmit={handleSave} className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-xs">
-              <h2 className="mb-4 text-sm font-semibold text-slate-900">Hồ sơ Persona chi tiết</h2>
+            <form
+              onSubmit={handleSave}
+              className="rounded-2xl border border-indigo-100 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+            >
+              <h2 className="mb-4 text-sm font-semibold text-slate-900 dark:text-white">Hồ sơ Persona chi tiết</h2>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
@@ -468,7 +473,7 @@ export default function PersonasPage() {
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-sm font-medium text-white shadow-xs transition hover:from-indigo-500 hover:to-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                   <span>{isSaving ? "Đang lưu..." : "Lưu Persona"}</span>
@@ -479,14 +484,16 @@ export default function PersonasPage() {
 
           {/* CỘT PHẢI (45%) */}
           <aside className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white p-4 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-100 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
               <div className="flex items-center gap-2">
-                <UserCheck className="h-4 w-4 text-emerald-600" />
-                <h2 className="text-sm font-semibold text-slate-900">Thư viện Persona ({personas.length})</h2>
+                <UserCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Thư viện Persona ({personas.length})
+                </h2>
               </div>
               <Link
                 href="/campaigns/new"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:from-indigo-500 hover:to-violet-500"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Tiếp tục: Tạo Chiến dịch</span>
@@ -494,19 +501,19 @@ export default function PersonasPage() {
             </div>
 
             {isLoadingList && (
-              <div className="flex items-center justify-center rounded-xl border border-slate-200/80 bg-white p-10 text-sm text-slate-500 shadow-xs">
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Đang tải danh sách Persona...
+              <div className="flex items-center justify-center rounded-2xl border border-indigo-100 bg-white p-10 text-sm text-slate-500 shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+                <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" /> Đang tải danh sách Persona...
               </div>
             )}
 
             {listError && (
-              <div className="rounded-xl border border-red-200/80 bg-red-50/90 p-4 text-xs text-red-700">
+              <div className="rounded-xl border border-red-200/80 bg-red-50/90 p-4 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-950/40 dark:text-red-300">
                 {listError}
               </div>
             )}
 
             {!isLoadingList && !listError && personas.length === 0 && (
-              <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+              <div className="rounded-2xl border border-dashed border-indigo-200 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
                 Chưa có Persona nào. Hãy tạo Persona đầu tiên ở cột bên trái!
               </div>
             )}
@@ -517,39 +524,40 @@ export default function PersonasPage() {
                 return (
                   <article
                     key={String(p.id)}
-                    className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-xs transition hover:border-slate-300"
+                    className="rounded-2xl border border-indigo-100 bg-white p-4 shadow-xs transition hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/50"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <h3 className="truncate text-sm font-semibold text-slate-900">{p.name}</h3>
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          {p.age} tuổi • {p.sex} • <span className="font-medium text-slate-700">{p.occupation}</span>
+                        <h3 className="truncate text-sm font-semibold text-slate-900 dark:text-white">{p.name}</h3>
+                        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                          {p.age} tuổi • {p.sex} •{" "}
+                          <span className="font-medium text-slate-700 dark:text-slate-200">{p.occupation}</span>
                         </p>
                       </div>
                       <span
                         className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
                           isSystemSample
-                            ? "border border-blue-200/70 bg-blue-50 text-blue-700"
-                            : "border border-purple-200/70 bg-purple-50 text-purple-700"
+                            ? "border border-indigo-200/70 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-950/50 dark:text-indigo-300"
+                            : "border border-violet-200/70 bg-violet-50 text-violet-700 dark:border-violet-500/30 dark:bg-violet-950/50 dark:text-violet-300"
                         }`}
                       >
                         {isSystemSample ? "Mẫu hệ thống" : "Tự tạo"}
                       </span>
                     </div>
 
-                    <div className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
-                      <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    <div className="mt-2 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
                       <span className="truncate">
                         {p.zone} • {p.region}
                       </span>
                     </div>
 
                     {p.pain_points && p.pain_points.length > 0 && (
-                      <div className="mt-3 flex flex-wrap gap-1.5 border-t border-slate-100 pt-2.5">
+                      <div className="mt-3 flex flex-wrap gap-1.5 border-t border-indigo-50 pt-2.5 dark:border-slate-800">
                         {p.pain_points.slice(0, 2).map((pt, idx) => (
                           <span
                             key={idx}
-                            className="inline-block rounded-md border border-slate-200/70 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-600"
+                            className="inline-block rounded-md border border-indigo-100 bg-indigo-50/50 px-2 py-0.5 text-[11px] text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                           >
                             {pt}
                           </span>

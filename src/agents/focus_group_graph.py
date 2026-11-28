@@ -47,6 +47,7 @@ class FocusGroupState(TypedDict, total=False):
     retry_count: int
     guardrail_feedback: str | None
     interject_question: str | None
+    interject_fetcher: Any
 
 
 def moderator_node(state: FocusGroupState) -> dict:
@@ -54,6 +55,15 @@ def moderator_node(state: FocusGroupState) -> dict:
     rounds = state.get("rounds", 3)
     current_round = state.get("current_round", 1)
     interject = (state.get("interject_question") or "").strip()
+    fetched_interject: str | None = None
+
+    if not interject and state.get("current_speaker_idx", 0) == 0:
+        fetcher = state.get("interject_fetcher")
+        if callable(fetcher):
+            raw = fetcher()
+            if isinstance(raw, str) and raw.strip():
+                interject = raw.strip()
+                fetched_interject = interject
 
     if interject:
         round_prompt = f"Câu hỏi trọng tâm từ điều phối viên: {interject}"
@@ -81,9 +91,12 @@ def moderator_node(state: FocusGroupState) -> dict:
             "sau đó phản biện hoặc đồng tình theo góc nhìn, nhu cầu và túi tiền riêng của bạn."
         )
 
-    return {
+    out: dict[str, Any] = {
         "round_prompt": round_prompt,
     }
+    if fetched_interject:
+        out["interject_question"] = fetched_interject
+    return out
 
 
 def should_continue(state: FocusGroupState) -> Literal["end", "continue"]:
@@ -351,20 +364,29 @@ def init_focus_group_state(
     rounds: int = 3,
     max_tokens: int | None = None,
     interject_question: str | None = None,
+    *,
+    current_round: int = 1,
+    current_speaker_idx: int = 0,
+    messages: list[dict] | None = None,
+    token_used: int = 0,
+    interject_fetcher: Any = None,
 ) -> FocusGroupState:
     """Khởi tạo FocusGroupState chuẩn để gọi focus_group_graph.invoke() hoặc .stream()."""
-    return {
+    state: FocusGroupState = {
         "campaign": campaign,
         "personas": personas,
         "rounds": rounds,
-        "current_round": 1,
-        "current_speaker_idx": 0,
+        "current_round": current_round,
+        "current_speaker_idx": current_speaker_idx,
         "round_prompt": "",
-        "messages": [],
-        "token_used": 0,
+        "messages": list(messages) if messages else [],
+        "token_used": token_used,
         "max_tokens": max_tokens,
         "retry_count": 0,
         "guardrail_feedback": None,
         "interject_question": interject_question,
     }
+    if interject_fetcher is not None:
+        state["interject_fetcher"] = interject_fetcher
+    return state
 
