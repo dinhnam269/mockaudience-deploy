@@ -87,11 +87,13 @@ def main() -> None:
     for event in focus_group_graph.stream(state, stream_mode="updates"):
         if "persona_agent" in event:
             update = event["persona_agent"]
+            if not update.get("messages"):
+                continue
             msg = update["messages"][-1]
             token_used = update["token_used"]
             print(
                 f"[Vòng {msg['round_number']}] [{msg['persona_name']}]: "
-                f"{msg['content']} | Decision: {msg['decision']} | Tổng token: {token_used}"
+                f"{msg['content']} | Decision: {msg['decision']} | Emotion: {msg.get('emotion')} | Tổng token: {token_used}"
             )
     print("=== KẾT THÚC PHIÊN FOCUS GROUP ===")
 
