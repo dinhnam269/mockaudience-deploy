@@ -192,15 +192,19 @@ def persona_agent_node(state: FocusGroupState) -> dict:
     persona_sys_prompt = persona.get("system_prompt", "")
     pain_points = persona.get("pain_points", [])
     speaking_style = persona.get("speaking_style", "")
+    income_level = persona.get("income_level", "")
 
     pain_points_text = ", ".join(pain_points) if pain_points else "Không có"
     system_content = (
         f"{persona_sys_prompt}\n\n"
         f"Thông tin bổ sung về nhân vật ({persona_name}):\n"
+        f"- Mức thu nhập: {income_level or 'Trung bình'}\n"
         f"- Điểm đau / rào cản mua hàng: {pain_points_text}\n"
         f"- Phong cách nói chuyện: {speaking_style}\n\n"
-        "Yêu cầu bắt buộc: Luôn giữ đúng vai nhân vật, trả lời ngắn gọn 2-4 câu tự nhiên "
-        "bằng tiếng Việt, đúng giọng điệu đời thường, tuyệt đối không nói giọng trợ lý AI hay văn mẫu."
+        "Yêu cầu bắt buộc: Luôn giữ đúng vai nhân vật, trả lời ngắn gọn 2-4 câu tự nhiên 100% "
+        "bằng tiếng Việt đời thường (không chèn từ tiếng Anh như buy/consider/not_buy vào lời thoại), "
+        "đánh giá khách quan cả lợi ích lẫn rào cản gắn với mức thu nhập và nhu cầu thực tế của bản thân; "
+        "tuyệt đối không nói giọng trợ lý AI hay văn mẫu."
     )
 
     raw_doc_text = (campaign.get("document_text") or "").strip()
