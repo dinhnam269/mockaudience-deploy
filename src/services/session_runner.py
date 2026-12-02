@@ -6,24 +6,51 @@ from contextlib import closing
 from sqlalchemy import text
 
 from src.agents.focus_group_graph import FocusGroupState, focus_group_graph, init_focus_group_state
-from src.services.session_reports import EmptyTranscriptError, ExtractionError, ReportPendingError, generate_report
+from src.services.session_reports import (
+    EmptyTranscriptError,
+    ExtractionError,
+    ReportPendingError,
+    generate_report,
+    messages_for_session,
+)
 from src.services.session_store import transaction
 from src.services.session_usage import SessionUsage
 
 logger = logging.getLogger(__name__)
 _INSERT = text("""
-    INSERT INTO public.messages (session_id, persona_id, persona_name, round_number, content, decision, retry_count, is_blocked)
-    VALUES (:id, :persona_id, :persona_name, :round_number, :content, :decision, :retry_count, :is_blocked)
+    INSERT INTO public.messages (
+        session_id, persona_id, persona_name, round_number, content, decision, emotion, retry_count, is_blocked
+    )
+    VALUES (
+        :id, :persona_id, :persona_name, :round_number, :content, :decision, :emotion, :retry_count, :is_blocked
+    )
 """)
 
 
+def _pop_pending_interject(session_id: int) -> str | None:
+    """Đọc và xóa atomic câu hỏi chen ngang đang chờ cho vòng kế tiếp."""
+    with transaction() as conn:
+        pending = conn.execute(
+            text("SELECT pending_interject FROM public.sessions WHERE id = :id FOR UPDATE"),
+            {"id": session_id},
+        ).scalar_one_or_none()
+        if pending and str(pending).strip():
+            conn.execute(
+                text("UPDATE public.sessions SET pending_interject = NULL WHERE id = :id"),
+                {"id": session_id},
+            )
+            return str(pending).strip()
+        return None
+
+
 def _initial_state(session_id: int) -> FocusGroupState:
-    """Tải dữ liệu đã lưu và giữ đúng thứ tự persona_ids khi phân vai."""
+    """Tải dữ liệu đã lưu (bao gồm message cũ nếu resume) và giữ đúng thứ tự persona_ids."""
     with transaction() as conn:
         row = (
             conn.execute(
                 text("""
-            SELECT s.rounds, s.estimated_tokens, c.* FROM public.sessions s
+            SELECT s.rounds, s.estimated_tokens, s.token_used, s.pending_interject, c.*
+            FROM public.sessions s
             JOIN public.campaigns c ON c.id = s.campaign_id WHERE s.id = :id
         """),
                 {"id": session_id},
@@ -45,7 +72,32 @@ def _initial_state(session_id: int) -> FocusGroupState:
         )
         if len(speakers) != len(campaign["persona_ids"]):
             raise ValueError("Campaign tham chiếu tới Persona không còn tồn tại.")
-        return init_focus_group_state(campaign, [dict(p) for p in speakers], row["rounds"], row["estimated_tokens"])
+
+        existing_msgs = [msg.model_dump() for msg in messages_for_session(conn, session_id)]
+        initial_interject = (row.get("pending_interject") or "").strip() or None
+        if initial_interject:
+            conn.execute(
+                text("UPDATE public.sessions SET pending_interject = NULL WHERE id = :id"),
+                {"id": session_id},
+            )
+
+        n_speakers = len(speakers)
+        done_count = len(existing_msgs)
+        start_round = (done_count // n_speakers) + 1
+        start_speaker_idx = done_count % n_speakers
+
+        return init_focus_group_state(
+            campaign,
+            [dict(p) for p in speakers],
+            row["rounds"],
+            row["estimated_tokens"],
+            interject_question=initial_interject,
+            current_round=start_round,
+            current_speaker_idx=start_speaker_idx,
+            messages=existing_msgs,
+            token_used=int(row["token_used"] or 0),
+            interject_fetcher=lambda: _pop_pending_interject(session_id),
+        )
 
 
 def _record_progress(session_id: int, tokens: int = 0, message: dict | None = None) -> bool:
@@ -63,7 +115,8 @@ def _record_progress(session_id: int, tokens: int = 0, message: dict | None = No
         )
         status = session["status"]
         if status == "running" and message is not None:
-            conn.execute(_INSERT, {**message, "id": session_id})
+            payload = {**message, "emotion": message.get("emotion", "neutral"), "id": session_id}
+            conn.execute(_INSERT, payload)
         used = session["token_used"] + tokens
         if status == "running" and used >= session["estimated_tokens"]:
             status = "stopped_budget"
@@ -74,12 +127,26 @@ def _record_progress(session_id: int, tokens: int = 0, message: dict | None = No
                 text("UPDATE public.sessions SET token_used = :used, status = :status WHERE id = :id"),
                 {"id": session_id, "used": used, "status": status},
             )
+        if tokens > 0:
+            conn.execute(
+                text("""
+                    UPDATE public.users
+                    SET tokens_consumed = tokens_consumed + :tokens
+                    WHERE id = (
+                        SELECT c.user_id FROM public.campaigns c
+                        JOIN public.sessions s ON s.campaign_id = c.id
+                        WHERE s.id = :id
+                    )
+                """),
+                {"id": session_id, "tokens": tokens},
+            )
         return status == "running"
 
 
 def _run_turns(session_id: int, state: FocusGroupState) -> None:
     """Stream theo node để ghi cả token retry chưa tạo ra Message."""
-    graph_tokens = 0
+    initial_tokens = int(state.get("token_used", 0) or 0)
+    graph_delta = 0
     accounted = 0
     # Mỗi lượt có moderator + persona và tối đa ba retry. Default recursion_limit
     # của LangGraph không đủ cho 5 Persona x 5 vòng.
@@ -94,10 +161,10 @@ def _run_turns(session_id: int, state: FocusGroupState) -> None:
                 update = event.get("persona_agent")
                 if not update:
                     continue
-                graph_tokens = update["token_used"]
+                graph_delta = max(0, int(update["token_used"]) - initial_tokens)
                 # Callback gồm cả judge lớp 2. Graph của TV1 cũng trả usage từ raw
                 # message; lấy max để tránh đếm hai lần cùng response của Persona.
-                total = max(graph_tokens, usage.total)
+                total = max(graph_delta, usage.total)
                 messages = update.get("messages")
                 running = _record_progress(session_id, total - accounted, messages[-1] if messages else None)
                 accounted = total
@@ -105,7 +172,7 @@ def _run_turns(session_id: int, state: FocusGroupState) -> None:
                     break
         finally:
             # Schema/guardrail có thể lỗi sau khi provider đã trả token.
-            total = max(graph_tokens, usage.total)
+            total = max(graph_delta, usage.total)
             if total > accounted:
                 _record_progress(session_id, total - accounted)
 

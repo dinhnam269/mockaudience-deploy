@@ -9,7 +9,8 @@ python-multipart>=0.0.20
 # Database
 sqlalchemy>=2.0.0
 psycopg2-binary>=2.9.0
-python-multipart
+alembic>=1.14.0
+pypdf>=5.0.0
 
 # AI / LangChain (pin floor theo phiên bản đã verify 2026-09 — xem cost-management.md về chọn model)
 langchain>=1.4.0

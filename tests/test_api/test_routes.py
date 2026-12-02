@@ -9,11 +9,15 @@ from src.services import persona_store
 
 
 @pytest.mark.asyncio
-async def test_health(client):
+async def test_health(client, monkeypatch):
+    from src import main as app_main
+
+    monkeypatch.setattr(app_main, "_check_db_connection", lambda: True)
     response = await client.get("/health")
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "ok"
+    assert data["database"] == "ok"
 
 
 @pytest.mark.asyncio
@@ -154,6 +158,12 @@ async def test_generate_persona_reports_invalid_model_output_as_502(client, monk
     model = Mock()
     model.invoke.side_effect = ValueError("lỗi nội bộ")
     monkeypatch.setattr(persona_meta_agent, "structured_llm", model)
+    monkeypatch.setattr(persona_meta_agent, "fallback_structured_llm", model)
+    monkeypatch.setattr(
+        persona_meta_agent,
+        "invoke_with_retry_and_fallback",
+        lambda fn_primary, fn_fallback, max_retries=3: fn_primary(),
+    )
 
     response = await client.post("/api/v1/personas/generate", json={"description": "Khách cân nhắc giá và lượng đường."})
 

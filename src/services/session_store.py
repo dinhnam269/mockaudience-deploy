@@ -39,9 +39,9 @@ def owned_session(conn: Connection, session_id: int, viewer: Viewer) -> SessionR
         conn.execute(
             text("""
             SELECT s.* FROM public.sessions s JOIN public.campaigns c ON c.id = s.campaign_id
-            WHERE s.id = :id AND c.user_id = :owner FOR UPDATE OF s
+            WHERE s.id = :id AND (c.user_id = :owner OR :is_admin) FOR UPDATE OF s
         """),
-            {"id": session_id, "owner": viewer.user_id},
+            {"id": session_id, "owner": viewer.user_id, "is_admin": viewer.role == "admin"},
         )
         .mappings()
         .one_or_none()
@@ -55,10 +55,13 @@ def estimate_cost_usd(tokens: int) -> Decimal:
 
 
 def estimate_session(conn: Connection, request: SessionEstimateRequest, viewer: Viewer) -> SessionRead | None:
-    """Ước tính theo số Persona thực tế của Campaign thuộc người gửi."""
+    """Ước tính theo số Persona thực tế của Campaign thuộc người gửi (bỏ qua Campaign đã xóa mềm)."""
     count = conn.execute(
-        text("SELECT cardinality(persona_ids) FROM public.campaigns WHERE id = :id AND user_id = :owner"),
-        {"id": request.campaign_id, "owner": viewer.user_id},
+        text(
+            "SELECT cardinality(persona_ids) FROM public.campaigns "
+            "WHERE id = :id AND (user_id = :owner OR :is_admin) AND deleted_at IS NULL"
+        ),
+        {"id": request.campaign_id, "owner": viewer.user_id, "is_admin": viewer.role == "admin"},
     ).scalar_one_or_none()
     if count is None:
         return None

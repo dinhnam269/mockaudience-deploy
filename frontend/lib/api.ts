@@ -1,16 +1,29 @@
 import { getStoredAuth, type AuthUser } from "./auth";
 import {
   delay,
+  MockAuthError,
+  mockApproveAdminPersona,
   mockCreateCampaign,
   mockCreatePersona,
   mockEstimateSession,
   mockGeneratePersonaDraft,
+  mockGetAdminMetrics,
   mockGetCampaign,
   mockGetSession,
   mockGetSessionMessages,
   mockGetSessionReport,
+  mockInterjectSession,
+  mockListAdminPendingPersonas,
+  mockListAdminUsers,
+  mockListCampaigns,
   mockListPersonas,
+  mockLoginUser,
+  mockRegisterUser,
+  mockRestoreCampaign,
+  mockResumeSession,
+  mockSoftDeleteCampaign,
   mockStartSession,
+  mockUpdateAdminUserQuota,
   mockUpdateSession,
 } from "./mockData";
 
@@ -80,10 +93,12 @@ export interface CampaignRead {
   message: string;
   document_text?: string | null;
   persona_ids: Array<number | string>;
+  deleted_at?: string | null;
 }
 
 export type DecisionType = "buy" | "consider" | "not_buy";
 export type SentimentType = "positive" | "neutral" | "negative";
+export type EmotionType = "positive" | "neutral" | "negative";
 
 export interface MessageRead {
   id: number | string;
@@ -93,6 +108,7 @@ export interface MessageRead {
   round_number: number;
   content: string;
   decision?: DecisionType | null;
+  emotion?: EmotionType;
   retry_count: number;
   is_blocked: boolean;
   created_at: string;
@@ -128,6 +144,23 @@ export interface SessionRead {
   budget_confirmed: boolean;
   token_used: number;
   status: SessionStatus;
+  pending_interject?: string | null;
+}
+
+export interface AdminMetricsRead {
+  total_users: number;
+  total_campaigns: number;
+  total_sessions: number;
+  completed_sessions: number;
+  failed_sessions: number;
+  total_messages: number;
+  total_tokens_used: number;
+  estimated_total_cost_usd: number;
+  total_retries: number;
+  blocked_messages: number;
+  guardrail_pass_rate: number;
+  pending_personas: number;
+  avg_turn_latency_sec: number;
 }
 
 export interface SessionMessagesRead {
@@ -407,19 +440,15 @@ export async function getCampaign(campaignId: number | string): Promise<Campaign
 
 export async function registerUser(payload: RegisterPayload): Promise<AuthResponse> {
   if (USE_MOCK) {
-    await delay(300);
-    return {
-      access_token: "mock-token",
-      token_type: "bearer",
-      user: {
-        id: 1,
-        email: payload.email.trim().toLowerCase(),
-        full_name: payload.full_name.trim(),
-        role: "marketer",
-        token_quota: 100_000,
-        tokens_consumed: 0,
-      },
-    };
+    await delay(250);
+    try {
+      return mockRegisterUser(payload);
+    } catch (err) {
+      if (err instanceof MockAuthError) {
+        throw new ApiError(err.message, err.status);
+      }
+      throw err;
+    }
   }
   return apiFetch<AuthResponse>("/auth/register", {
     method: "POST",
@@ -429,21 +458,15 @@ export async function registerUser(payload: RegisterPayload): Promise<AuthRespon
 
 export async function loginUser(payload: LoginPayload): Promise<AuthResponse> {
   if (USE_MOCK) {
-    await delay(300);
-    const email = payload.email.trim().toLowerCase();
-    const isAdmin = email === "admin@example.test";
-    return {
-      access_token: "mock-token",
-      token_type: "bearer",
-      user: {
-        id: isAdmin ? 2 : 1,
-        email,
-        full_name: isAdmin ? "Admin Demo" : "Marketer Demo",
-        role: isAdmin ? "admin" : "marketer",
-        token_quota: 100_000,
-        tokens_consumed: 0,
-      },
-    };
+    await delay(250);
+    try {
+      return mockLoginUser(payload);
+    } catch (err) {
+      if (err instanceof MockAuthError) {
+        throw new ApiError(err.message, err.status);
+      }
+      throw err;
+    }
   }
   return apiFetch<AuthResponse>("/auth/login", {
     method: "POST",
@@ -460,5 +483,112 @@ export async function getCurrentUser(): Promise<UserRead> {
   return apiFetch<UserRead>("/auth/me", {
     method: "GET",
     cache: "no-store",
+  });
+}
+
+export async function listCampaigns(includeDeleted = false): Promise<CampaignRead[]> {
+  if (USE_MOCK) {
+    await delay(150);
+    return mockListCampaigns(includeDeleted);
+  }
+  return apiFetch<CampaignRead[]>(`/campaigns?include_deleted=${includeDeleted ? "true" : "false"}`, {
+    method: "GET",
+    cache: "no-store",
+  });
+}
+
+export async function softDeleteCampaign(campaignId: number | string): Promise<CampaignRead> {
+  if (USE_MOCK) {
+    await delay(200);
+    return mockSoftDeleteCampaign(campaignId);
+  }
+  return apiFetch<CampaignRead>(`/campaigns/${campaignId}`, {
+    method: "DELETE",
+  });
+}
+
+export async function restoreCampaign(campaignId: number | string): Promise<CampaignRead> {
+  if (USE_MOCK) {
+    await delay(200);
+    return mockRestoreCampaign(campaignId);
+  }
+  return apiFetch<CampaignRead>(`/campaigns/${campaignId}/restore`, {
+    method: "POST",
+  });
+}
+
+export async function interjectSession(sessionId: number | string, question: string): Promise<SessionRead> {
+  if (USE_MOCK) {
+    await delay(200);
+    return mockInterjectSession(sessionId, question);
+  }
+  return apiFetch<SessionRead>(`/sessions/${sessionId}/interject`, {
+    method: "POST",
+    body: JSON.stringify({ question }),
+  });
+}
+
+export async function resumeSession(sessionId: number | string, maxTokens?: number): Promise<SessionRead> {
+  if (USE_MOCK) {
+    await delay(250);
+    return mockResumeSession(sessionId, maxTokens);
+  }
+  return apiFetch<SessionRead>(`/sessions/${sessionId}/resume`, {
+    method: "POST",
+    ...(maxTokens !== undefined ? { body: JSON.stringify({ max_tokens: maxTokens }) } : {}),
+  });
+}
+
+export async function getAdminPendingPersonas(): Promise<PersonaRead[]> {
+  if (USE_MOCK) {
+    await delay(150);
+    return mockListAdminPendingPersonas();
+  }
+  return apiFetch<PersonaRead[]>("/admin/personas/pending", {
+    method: "GET",
+    cache: "no-store",
+  });
+}
+
+export async function approveAdminPersona(personaId: number | string): Promise<PersonaRead> {
+  if (USE_MOCK) {
+    await delay(200);
+    return mockApproveAdminPersona(personaId);
+  }
+  return apiFetch<PersonaRead>(`/admin/personas/${personaId}/approve`, {
+    method: "POST",
+  });
+}
+
+export async function getAdminMetrics(): Promise<AdminMetricsRead> {
+  if (USE_MOCK) {
+    await delay(150);
+    return mockGetAdminMetrics();
+  }
+  return apiFetch<AdminMetricsRead>("/admin/metrics", {
+    method: "GET",
+    cache: "no-store",
+  });
+}
+
+export async function listAdminUsers(): Promise<UserRead[]> {
+  if (USE_MOCK) {
+    await delay(150);
+    return mockListAdminUsers();
+  }
+  return apiFetch<UserRead[]>("/admin/users", {
+    method: "GET",
+    cache: "no-store",
+  });
+}
+
+export async function updateAdminUserQuota(userId: number | string, tokenQuota: number): Promise<UserRead> {
+  if (USE_MOCK) {
+    await delay(200);
+    return mockUpdateAdminUserQuota(userId, tokenQuota);
+  }
+  return apiFetch<UserRead>(`/admin/users/${userId}/quota`, {
+    method: "PATCH",
+    body: JSON.stringify({ token_quota: tokenQuota }),
   });
 }

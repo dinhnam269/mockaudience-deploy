@@ -5,19 +5,22 @@ Vì sao đổi: graph v2 compile với MemorySaver — invoke bắt buộc có
 gửi lại kèm Command(resume=...) khi user duyệt/từ chối hành động rủi ro.
 """
 
+import io
 import logging
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import JSONResponse
 from langchain_core.exceptions import LangChainException
 from langgraph.types import Command
 from openai import OpenAIError
 from pydantic import BaseModel, Field, StringConstraints, ValidationError, WithJsonSchema
+from pypdf import PdfReader
+from pypdf.errors import PdfReadError
 from sqlalchemy.exc import ArgumentError, OperationalError
 
-from src.agents.focus_group_guardrails import check_input_safety
+from src.agents.focus_group_guardrails import _QUALITY_REJECTION_MSG, check_input_safety
 from src.agents.graph import agent
 from src.api import session_budget
 from src.config import get_settings
@@ -40,11 +43,13 @@ router.include_router(session_budget.router)
 
 # Giới hạn thuộc hợp đồng upload, nên nằm cạnh phần xử lý multipart.
 _MAX_CAMPAIGN_IMAGE_BYTES = 5 * 1024 * 1024
+_MAX_CAMPAIGN_DOCUMENT_BYTES = 5 * 1024 * 1024
 _CAMPAIGN_IMAGE_SIGNATURES = {
     ".jpg": b"\xff\xd8\xff",
     ".jpeg": b"\xff\xd8\xff",
     ".png": b"\x89PNG\r\n\x1a\n",
 }
+_CAMPAIGN_DOCUMENT_EXTENSIONS = {".pdf", ".txt"}
 _INPUT_SAFETY_400 = {"model": InputSafetyError, "description": "Nội dung bị Guardrails từ chối"}
 
 CampaignPersonaId = Annotated[int, Field(ge=1, le=2_147_483_647)]
@@ -56,9 +61,12 @@ CampaignUpload = Annotated[
 ]
 
 
-def _input_safety_response(field: Literal["description", "message"]) -> JSONResponse:
+def _input_safety_response(
+    field: Literal["description", "message", "document"],
+    detail: str = "Phát hiện nội dung chứa Prompt Injection",
+) -> JSONResponse:
     # FE đọc field ở cấp gốc để đánh dấu đúng ô nhập.
-    body = InputSafetyError(detail="Phát hiện nội dung chứa Prompt Injection", field=field)
+    body = InputSafetyError(detail=detail, field=field)
     return JSONResponse(status_code=400, content=body.model_dump())
 
 
@@ -87,6 +95,35 @@ def _read_campaign_images(files: list[UploadFile]) -> list[tuple[str, bytes]]:
 
         images.append((extension, content))
     return images
+
+
+def _read_campaign_document(document: UploadFile | None) -> str | None:
+    """Đọc và trích xuất văn bản từ file .pdf hoặc .txt (tối đa 5 MiB)."""
+    if document is None or not (document.filename or "").strip():
+        return None
+
+    extension = Path(document.filename or "").suffix.lower()
+    if extension not in _CAMPAIGN_DOCUMENT_EXTENSIONS:
+        raise _invalid_campaign_field("document", "Tài liệu chỉ hỗ trợ định dạng .pdf hoặc .txt.")
+
+    content = document.file.read(_MAX_CAMPAIGN_DOCUMENT_BYTES + 1)
+    if len(content) > _MAX_CAMPAIGN_DOCUMENT_BYTES:
+        raise _invalid_campaign_field("document", "Tài liệu sản phẩm tối đa 5 MB.")
+    if not content:
+        return None
+
+    if extension == ".txt":
+        extracted = content.decode("utf-8-sig", errors="replace").replace("\x00", "").strip()
+        return extracted or None
+
+    try:
+        reader = PdfReader(io.BytesIO(content))
+        pages_text = [(page.extract_text() or "").strip() for page in reader.pages]
+    except (PdfReadError, Exception) as exc:
+        raise _invalid_campaign_field("document", "Không thể đọc nội dung file PDF.") from exc
+
+    extracted = "\n\n".join(part for part in pages_text if part).replace("\x00", "").strip()
+    return extracted or None
 
 
 def _config(session_id: str) -> dict:
@@ -165,8 +202,16 @@ def generate_persona_draft(request: PersonaGenerateRequest) -> PersonaCreate | J
     except (LangChainException, OpenAIError, ValueError) as exc:
         # Meta-Agent báo từ chối bằng ValueError(reason). Đối chiếu đúng thông điệp
         # của Guardrails hiện có để phân biệt với ValueError khi provider trả sai schema.
-        if isinstance(exc, ValueError) and exc.args == ("Phát hiện Prompt Injection ở trường description",):
-            return _input_safety_response("description")
+        if isinstance(exc, ValueError) and str(exc) in (
+            "Phát hiện Prompt Injection ở trường description",
+            _QUALITY_REJECTION_MSG,
+        ):
+            detail = (
+                "Phát hiện nội dung chứa Prompt Injection"
+                if str(exc) == "Phát hiện Prompt Injection ở trường description"
+                else str(exc)
+            )
+            return _input_safety_response("description", detail=detail)
         logger.warning("Generate Persona failed (%s)", type(exc).__name__)
         raise HTTPException(status_code=502, detail="Chưa tạo được Persona. Vui lòng thử lại.") from exc
 
@@ -222,13 +267,19 @@ def create_campaign(
     description: Annotated[
         str | None, Form(pattern=r"^[^\x00]*$", examples=[""], description="Có thể để trống.")
     ] = None,
+    document: Annotated[
+        CampaignUpload | None,
+        File(description="Tài liệu sản phẩm tùy chọn (.pdf hoặc .txt, tối đa 5 MiB)."),
+    ] = None,
 ) -> CampaignRead | JSONResponse:
     """Tạo Campaign và trả ID cho bước ước tính ngân sách."""
     images = _read_campaign_images(files)
+    document_text = _read_campaign_document(document)
     description = (description or "").strip() or None
-    safety_inputs: tuple[tuple[Literal["description", "message"], str | None], ...] = (
+    safety_inputs: tuple[tuple[Literal["description", "message", "document"], str | None], ...] = (
         ("description", description),
         ("message", message),
+        ("document", document_text),
     )
 
     try:
@@ -252,6 +303,7 @@ def create_campaign(
             message=message,
             persona_ids=persona_ids,
             images=images,
+            document_text=document_text,
         )
     except campaign_store.CampaignPersonasError as exc:
         raise _invalid_campaign_field("persona_ids", str(exc)) from exc
@@ -264,3 +316,65 @@ def create_campaign(
     except OSError as exc:
         logger.error("Campaign image storage failed (%s)", type(exc).__name__)
         raise HTTPException(status_code=500, detail="Chưa lưu được ảnh Campaign.") from exc
+
+
+@router.get("/campaigns", tags=["Campaigns"], response_model=list[CampaignRead])
+def list_campaigns(
+    actor: session_budget.Actor,
+    include_deleted: Annotated[bool, Query(description="Bao gồm Campaign đã xóa mềm trong 7 ngày gần nhất.")] = False,
+) -> list[CampaignRead]:
+    """Liệt kê danh sách Campaign của người dùng hiện tại."""
+    try:
+        return campaign_store.list_campaigns(
+            user_id=actor.user_id,
+            user_role=actor.role,
+            include_deleted=include_deleted,
+        )
+    except (ArgumentError, OperationalError) as exc:
+        raise HTTPException(status_code=503, detail="PostgreSQL tạm thời không khả dụng.") from exc
+
+
+@router.get("/campaigns/{id}", tags=["Campaigns"], response_model=CampaignRead)
+def get_campaign(id: CampaignPersonaId, actor: session_budget.Actor) -> CampaignRead:
+    """Đọc chi tiết Campaign (bao gồm document_text và deleted_at nếu có)."""
+    try:
+        campaign = campaign_store.get_campaign(campaign_id=id, user_id=actor.user_id, user_role=actor.role)
+    except (ArgumentError, OperationalError) as exc:
+        raise HTTPException(status_code=503, detail="PostgreSQL tạm thời không khả dụng.") from exc
+    if campaign is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy Campaign.")
+    return campaign
+
+
+@router.delete("/campaigns/{id}", tags=["Campaigns"], response_model=CampaignRead)
+def delete_campaign(id: CampaignPersonaId, actor: session_budget.Actor) -> CampaignRead:
+    """Xóa mềm Campaign (giữ 7 ngày để có thể khôi phục)."""
+    try:
+        deleted = campaign_store.soft_delete_campaign(
+            campaign_id=id,
+            user_id=actor.user_id,
+            user_role=actor.role,
+        )
+    except (ArgumentError, OperationalError) as exc:
+        raise HTTPException(status_code=503, detail="PostgreSQL tạm thời không khả dụng.") from exc
+    if deleted is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy Campaign.")
+    return deleted
+
+
+@router.post("/campaigns/{id}/restore", tags=["Campaigns"], response_model=CampaignRead)
+def restore_campaign(id: CampaignPersonaId, actor: session_budget.Actor) -> CampaignRead:
+    """Khôi phục Campaign đã xóa mềm trong vòng 7 ngày."""
+    try:
+        restored = campaign_store.restore_campaign(
+            campaign_id=id,
+            user_id=actor.user_id,
+            user_role=actor.role,
+        )
+    except campaign_store.CampaignRestoreExpiredError as exc:
+        raise HTTPException(status_code=410, detail=str(exc)) from exc
+    except (ArgumentError, OperationalError) as exc:
+        raise HTTPException(status_code=503, detail="PostgreSQL tạm thời không khả dụng.") from exc
+    if restored is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy Campaign.")
+    return restored
