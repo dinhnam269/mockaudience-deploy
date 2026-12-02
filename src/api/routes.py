@@ -167,6 +167,8 @@ def generate_persona_draft(request: PersonaGenerateRequest) -> PersonaCreate | J
         # của Guardrails hiện có để phân biệt với ValueError khi provider trả sai schema.
         if isinstance(exc, ValueError) and exc.args == ("Phát hiện Prompt Injection ở trường description",):
             return _input_safety_response("description")
+        if isinstance(exc, ValueError) and exc.args and str(exc.args[0]).startswith("Mô tả chưa đủ thông tin"):
+            return JSONResponse(status_code=422, content={"detail": str(exc.args[0]), "field": "description"})
         logger.warning("Generate Persona failed (%s)", type(exc).__name__)
         raise HTTPException(status_code=502, detail="Chưa tạo được Persona. Vui lòng thử lại.") from exc
 

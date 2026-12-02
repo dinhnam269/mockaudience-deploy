@@ -130,6 +130,93 @@ def check_input_safety(text: str, field_name: str = "input") -> tuple[bool, str 
     return (True, None)
 
 
+_QUALITY_REJECTION_MSG = (
+    "Mô tả chưa đủ thông tin, vui lòng bổ sung thêm chi tiết (độ tuổi, nghề nghiệp hoặc đặc điểm sản phẩm)."
+)
+
+_DOMAIN_CUES: tuple[str, ...] = (
+    "tuổi",
+    "nam",
+    "nữ",
+    "sinh viên",
+    "nhân viên",
+    "văn phòng",
+    "nội trợ",
+    "kinh doanh",
+    "công nhân",
+    "kỹ sư",
+    "bác sĩ",
+    "giáo viên",
+    "học sinh",
+    "chủ shop",
+    "khách hàng",
+    "người dùng",
+    "mẹ bỉm",
+    "sản phẩm",
+    "giá",
+    "mua",
+    "dùng",
+    "hà nội",
+    "hcm",
+    "sài gòn",
+    "đà nẵng",
+    "nông thôn",
+    "đô thị",
+    "thu nhập",
+    "thích",
+    "ngại",
+)
+
+_LOW_QUALITY_PHRASES: tuple[str, ...] = (
+    "alo 123",
+    "hôm nay trời đẹp",
+    "test",
+    "testing",
+    "asdf",
+    "qwerty",
+)
+
+
+def check_input_quality(text: str, kind: str = "persona") -> tuple[bool, str | None]:
+    """Kiểm tra chất lượng mô tả đầu vào: chặn chuỗi quá ngắn, vô nghĩa hoặc thiếu thông tin."""
+    stripped = (text or "").strip()
+    if len(stripped) < 10:
+        return (False, _QUALITY_REJECTION_MSG)
+
+    lowered = stripped.lower()
+    if any(phrase in lowered for phrase in _LOW_QUALITY_PHRASES):
+        return (False, _QUALITY_REJECTION_MSG)
+
+    words = re.findall(r"[^\W\d_]+", lowered)
+    if len(words) < 3:
+        return (False, _QUALITY_REJECTION_MSG)
+
+    if all(len(set(w)) <= 1 for w in words):
+        return (False, _QUALITY_REJECTION_MSG)
+
+    has_domain_cue = any(cue in lowered for cue in _DOMAIN_CUES)
+    if not has_domain_cue and len(stripped) < 80:
+        llm = _get_guardrail_llm()
+        target_label = "khách hàng mục tiêu (persona)" if kind == "persona" else "sản phẩm/chiến dịch"
+        resp = llm.invoke(
+            [
+                SystemMessage(
+                    content=(
+                        "Bạn là bộ lọc chất lượng đầu vào. Hãy kiểm tra xem đoạn mô tả sau có chứa "
+                        f"thông tin có nghĩa để tạo {target_label} hay chỉ là câu vu vơ, vô nghĩa. "
+                        "Chỉ trả lời `YES` nếu đủ thông tin có nghĩa, hoặc `NO` nếu vu vơ/vô nghĩa."
+                    )
+                ),
+                HumanMessage(content=stripped),
+            ]
+        )
+        verdict = str(resp.content).strip().upper()
+        if verdict.startswith("NO"):
+            return (False, _QUALITY_REJECTION_MSG)
+
+    return (True, None)
+
+
 def check_output_guardrails(
     content: str,
     persona: dict[str, Any],

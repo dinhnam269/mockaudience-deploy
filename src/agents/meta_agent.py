@@ -5,7 +5,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
 
-from src.agents.focus_group_guardrails import check_input_safety
+from src.agents.focus_group_guardrails import check_input_quality, check_input_safety
 from src.models.schemas import PersonaCreate
 
 load_dotenv()
@@ -55,6 +55,9 @@ def generate_persona(description: str) -> PersonaCreate:
     is_safe, reason = check_input_safety(description, "description")
     if not is_safe:
         raise ValueError(reason)
+    is_quality_ok, quality_reason = check_input_quality(description, "persona")
+    if not is_quality_ok:
+        raise ValueError(quality_reason)
     prompt = SYSTEM_PROMPT.format(few_shot=_load_few_shot_text())
     result = structured_llm.invoke([
         {"role": "system", "content": prompt},
