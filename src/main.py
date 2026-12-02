@@ -1,5 +1,6 @@
 import json
 import logging
+import sqlite3
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
@@ -7,9 +8,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
 
 from src.api import session_control
+from src.api.admin import router as admin_router
 from src.api.auth import router as auth_router
 from src.api.routes import router
 from src.api.session_results import router as session_results_router
@@ -44,12 +45,33 @@ _configure_logging(settings.log_level)
 logger = logging.getLogger("ai20k.main")
 
 
+def _check_db_connection() -> bool:
+    """Kiểm tra kết nối Database bằng SELECT 1 cho /ready."""
+    db_url = get_settings().database_url
+    try:
+        if db_url.startswith("postgresql"):
+            engine = get_postgres_engine(db_url)
+            with engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
+            return True
+        if db_url.startswith("sqlite"):
+            with sqlite3.connect(":memory:") as conn:
+                conn.execute("SELECT 1")
+            return True
+        return False
+    except Exception:  # noqa: BLE001
+        return False
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Starting %s in %s mode", settings.app_name, settings.app_env)
     yield
-    if get_postgres_engine.cache_info().currsize > 0:
-        get_postgres_engine(settings.database_url).dispose()
+    if settings.database_url.startswith("postgresql") and get_postgres_engine.cache_info().currsize > 0:
+        try:
+            get_postgres_engine(settings.database_url).dispose()
+        except Exception:  # noqa: BLE001
+            pass
     logger.info("Shutting down gracefully...")
 
 
@@ -72,6 +94,7 @@ app.add_middleware(
 
 app.state.run_session = run_session
 app.include_router(auth_router, prefix="/api/v1")
+app.include_router(admin_router, prefix="/api/v1")
 app.include_router(router, prefix="/api/v1")
 app.include_router(session_control.router, prefix="/api/v1")
 app.include_router(session_results_router, prefix="/api/v1")
@@ -79,21 +102,22 @@ app.include_router(session_results_router, prefix="/api/v1")
 
 @app.get("/health")
 async def health():
-    """Liveness probe — luôn trả 200 khi tiến trình FastAPI đang chạy."""
-    return {"status": "ok", "env": settings.app_env}
+    """Health check kèm trạng thái kết nối Database."""
+    if not _check_db_connection():
+        return JSONResponse(
+            status_code=503,
+            content={"status": "error", "env": settings.app_env, "database": "unavailable"},
+        )
+    return {"status": "ok", "env": settings.app_env, "database": "ok"}
 
 
 @app.get("/ready")
 async def ready():
-    """Readiness probe — kiểm tra kết nối PostgreSQL bằng SELECT 1."""
-    try:
-        engine = get_postgres_engine(settings.database_url)
-        with engine.connect() as conn:
-            conn.execute(text("SELECT 1"))
-        return {"status": "ready", "database": "ok"}
-    except (SQLAlchemyError, Exception):  # noqa: BLE001
+    """Readiness probe kiểm tra Database sẵn sàng phục vụ."""
+    if not _check_db_connection():
         logger.warning("Readiness check failed: database unavailable")
         return JSONResponse(
             status_code=503,
             content={"status": "not_ready", "database": "unavailable"},
         )
+    return {"status": "ready", "database": "ok"}

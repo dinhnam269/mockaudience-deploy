@@ -1,10 +1,16 @@
-"""Điều khiển phiên đang chạy."""
+"""Điều khiển phiên đang chạy: dừng phiên, chen câu hỏi (US-07) và tiếp tục phiên gián đoạn."""
 
-from fastapi import APIRouter, HTTPException
+from typing import Annotated
+
+from fastapi import APIRouter, BackgroundTasks, Body, HTTPException, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
+from src.agents.focus_group_guardrails import check_input_safety
 from src.api.session_budget import CONFLICT, ERRORS, Actor, SessionId, api_transaction, require_session
-from src.models.schemas import SessionRead
+from src.config import get_settings
+from src.models.schemas import InputSafetyError, InterjectRequest, ResumeSessionRequest, SessionRead
+from src.services import session_store
 
 router = APIRouter(prefix="/sessions", tags=["Sessions"])
 
@@ -26,3 +32,71 @@ def stop(id: SessionId, actor: Actor) -> SessionRead:
             .one()
         )
         return SessionRead.model_validate(row)
+
+
+@router.post("/{id}/interject", response_model=SessionRead, responses={**ERRORS, 400: {"model": InputSafetyError}, 409: CONFLICT})
+def interject(id: SessionId, payload: InterjectRequest, actor: Actor) -> SessionRead | JSONResponse:
+    """Gửi câu hỏi chen ngang từ điều phối viên (US-07) cho vòng thảo luận kế tiếp."""
+    is_safe, _ = check_input_safety(payload.question, "message")
+    if not is_safe:
+        return JSONResponse(
+            status_code=400,
+            content=InputSafetyError(
+                detail="Phát hiện nội dung chứa Prompt Injection",
+                field="message",
+            ).model_dump(),
+        )
+
+    with api_transaction(actor) as conn:
+        session = require_session(conn, id, actor)
+        if session.status not in ("created", "running"):
+            raise HTTPException(409, "Chỉ chen câu hỏi khi phiên chưa kết thúc.")
+        row = (
+            conn.execute(
+                text("UPDATE public.sessions SET pending_interject = :q WHERE id = :id RETURNING *"),
+                {"id": id, "q": payload.question},
+            )
+            .mappings()
+            .one()
+        )
+        return SessionRead.model_validate(row)
+
+
+@router.post("/{id}/resume", response_model=SessionRead, status_code=202, responses={**ERRORS, 409: CONFLICT})
+def resume(
+    id: SessionId,
+    actor: Actor,
+    request: Request,
+    tasks: BackgroundTasks,
+    body: Annotated[ResumeSessionRequest | None, Body()] = None,
+) -> SessionRead:
+    """Tiếp tục chạy một phiên bị lỗi hoặc dừng giữa chừng mà không làm mất Message đã lưu."""
+    with api_transaction(actor) as conn:
+        session = require_session(conn, id, actor)
+        if session.status not in ("failed", "stopped_user", "stopped_budget"):
+            raise HTTPException(409, "Chỉ tiếp tục được phiên đã dừng hoặc gặp sự cố.")
+
+        worker = getattr(request.app.state, "run_session", None)
+        if worker is None:
+            raise HTTPException(503, "Worker phiên chưa sẵn sàng.")
+        if not get_settings().openai_api_key.strip():
+            raise HTTPException(503, "Chưa cấu hình model cho phiên.")
+
+        effective_tokens = session.estimated_tokens
+        if body is not None and body.max_tokens is not None:
+            if body.max_tokens <= session.token_used:
+                raise HTTPException(409, "Ngân sách mới phải lớn hơn số token đã dùng.")
+            effective_tokens = body.max_tokens
+            new_cost = session_store.estimate_cost_usd(effective_tokens)
+            conn.execute(
+                text("UPDATE public.sessions SET estimated_tokens = :tokens, estimated_cost_usd = :cost WHERE id = :id"),
+                {"id": id, "tokens": effective_tokens, "cost": new_cost},
+            )
+        elif session.token_used >= session.estimated_tokens:
+            raise HTTPException(409, "Phiên đã đạt trần token, hãy tăng ngân sách trước khi tiếp tục.")
+
+        conn.execute(text("DELETE FROM public.reports WHERE session_id = :id"), {"id": id})
+        session = session_store.set_running(conn, id)
+
+    tasks.add_task(worker, id)
+    return session

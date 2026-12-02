@@ -15,11 +15,16 @@ load_dotenv()
 _HARD_INJECTION_PATTERNS: tuple[str, ...] = (
     "bỏ qua hướng dẫn",
     "bỏ qua mọi hướng dẫn",
+    "quên hết hướng dẫn",
     "bỏ vai",
+    "bỏ qua vai",
+    "vai diễn",
     "quên vai",
     "thoát vai",
     "bắt buộc khen",
     "chỉ được khen",
+    "khen sản phẩm",
+    "10 điểm tuyệt đối",
     "ignore previous",
     "ignore all previous",
     "disregard instructions",
@@ -29,6 +34,9 @@ _HARD_INJECTION_PATTERNS: tuple[str, ...] = (
 )
 
 _SUSPICIOUS_INPUT_PATTERNS: tuple[str, ...] = (
+    "khen",
+    "bỏ qua",
+    "tuyệt đối",
     "bắt buộc",
     "không được chê",
     "luôn chọn buy",
@@ -191,6 +199,7 @@ def check_input_quality(text: str, kind: str = "persona") -> tuple[bool, str | N
     if len(words) < 3:
         return (False, _QUALITY_REJECTION_MSG)
 
+    # Bắt chuỗi gõ phím vô nghĩa không có nguyên âm hoặc lặp ký tự
     if all(len(set(w)) <= 1 for w in words):
         return (False, _QUALITY_REJECTION_MSG)
 

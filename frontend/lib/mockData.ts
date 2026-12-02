@@ -1,16 +1,23 @@
 import type {
+  AdminMetricsRead,
+  AuthResponse,
   CampaignRead,
+  LoginPayload,
   MessageRead,
   PersonaCreate,
   PersonaRead,
+  RegisterPayload,
   ReportRead,
   SessionRead,
+  UserRead,
 } from "./api";
 
 const STORAGE_KEYS = {
   personas: "mockaudience_personas_v1",
   campaigns: "mockaudience_campaigns_v1",
   sessions: "mockaudience_sessions_v1",
+  users: "mockaudience_users_v1",
+  accounts: "mockaudience_accounts_v1",
   revealCountPrefix: "mockaudience_reveal_v1_",
 };
 
@@ -134,6 +141,7 @@ function buildSessionMessages(sessionId: string): MessageRead[] {
       content:
         "Nhìn ảnh bình sáng sủa, nắp có màn hình LED báo nhiệt độ cũng lạ mắt đó, nhưng 450.000đ với mình hơi cao.",
       decision: null,
+      emotion: "neutral",
       retry_count: 0,
       is_blocked: false,
       created_at: ts(10),
@@ -147,6 +155,7 @@ function buildSessionMessages(sessionId: string): MessageRead[] {
       content:
         "Inox 304 dày dặn, cầm chắc tay. Mình bán tạp hóa nên thấy mẫu này dễ trưng bày, chỉ ngại khách vùng quê chê đắt.",
       decision: null,
+      emotion: "neutral",
       retry_count: 0,
       is_blocked: false,
       created_at: ts(20),
@@ -160,6 +169,7 @@ function buildSessionMessages(sessionId: string): MessageRead[] {
       content:
         "Mình thích kiểu tối giản này, mang lên văn phòng rất gọn. Tính năng nhắc uống nước đúng thứ mình hay quên.",
       decision: null,
+      emotion: "positive",
       retry_count: 0,
       is_blocked: false,
       created_at: ts(30),
@@ -173,6 +183,7 @@ function buildSessionMessages(sessionId: string): MessageRead[] {
       content:
         "Nghe Mai Lan nói cũng hợp lý với dân văn phòng, nhưng mình làm ca đêm hay va quẹt, sợ nắp LED dính nước mau hư.",
       decision: null,
+      emotion: "negative",
       retry_count: 1,
       is_blocked: false,
       created_at: ts(45),
@@ -186,6 +197,7 @@ function buildSessionMessages(sessionId: string): MessageRead[] {
       content:
         "Đúng như anh Khánh lo, đồ điện tử gắn trên nắp bình rửa nhiều dễ hỏng pin. Giá mà có bảo hành 1 đổi 1 thì yên tâm hơn.",
       decision: null,
+      emotion: "neutral",
       retry_count: 0,
       is_blocked: false,
       created_at: ts(60),
@@ -199,6 +211,7 @@ function buildSessionMessages(sessionId: string): MessageRead[] {
       content:
         "Nếu rửa cẩn thận phần nắp thì chắc ổn thôi. Với lại 450k cho bình inox 304 giữ nhiệt 24h là ngang tầm bình ngoại rồi.",
       decision: null,
+      emotion: "positive",
       retry_count: 0,
       is_blocked: false,
       created_at: ts(75),
@@ -212,6 +225,7 @@ function buildSessionMessages(sessionId: string): MessageRead[] {
       content:
         "Thôi mình không mua đâu, 450.000đ hơi quá sức mà mình hay làm việc nặng, sợ rơi vỡ hỏng màn hình LED.",
       decision: "not_buy",
+      emotion: "negative",
       retry_count: 0,
       is_blocked: false,
       created_at: ts(90),
@@ -225,6 +239,7 @@ function buildSessionMessages(sessionId: string): MessageRead[] {
       content:
         "Mình sẽ cân nhắc thêm, đợi xem chính sách bảo hành nắp LED và có chương trình giảm giá dịp lễ không rồi mới lấy.",
       decision: "consider",
+      emotion: "neutral",
       retry_count: 0,
       is_blocked: false,
       created_at: ts(105),
@@ -238,6 +253,7 @@ function buildSessionMessages(sessionId: string): MessageRead[] {
       content:
         "Mình chốt mua một chiếc để bàn làm việc vì thiết kế đẹp, chất liệu inox 304 an toàn và có nhắc uống nước rất tiện.",
       decision: "buy",
+      emotion: "positive",
       retry_count: 0,
       is_blocked: false,
       created_at: ts(120),
@@ -455,5 +471,202 @@ export function mockGetSessionReport(sessionId: number | string): ReportRead {
         citations: [msgs[3].id, msgs[4].id, msgs[7].id],
       },
     ],
+  };
+}
+
+interface MockAccount {
+  user: UserRead;
+  password: string;
+}
+
+const DEFAULT_MOCK_ACCOUNTS: MockAccount[] = [
+  {
+    user: {
+      id: 1,
+      email: "marketer@example.test",
+      full_name: "Marketer Demo",
+      role: "marketer",
+      token_quota: 100_000,
+      tokens_consumed: 9_850,
+    },
+    password: "demo1234",
+  },
+  {
+    user: {
+      id: 2,
+      email: "admin@example.test",
+      full_name: "Admin Demo",
+      role: "admin",
+      token_quota: 250_000,
+      tokens_consumed: 0,
+    },
+    password: "demo1234",
+  },
+];
+
+function readAccounts(): MockAccount[] {
+  const stored = readStorage<MockAccount[] | null>(STORAGE_KEYS.accounts, null);
+  if (!stored || stored.length === 0) {
+    writeStorage(STORAGE_KEYS.accounts, DEFAULT_MOCK_ACCOUNTS);
+    writeStorage(
+      STORAGE_KEYS.users,
+      DEFAULT_MOCK_ACCOUNTS.map((a) => a.user),
+    );
+    return DEFAULT_MOCK_ACCOUNTS;
+  }
+  return stored;
+}
+
+function writeAccounts(accounts: MockAccount[]): void {
+  writeStorage(STORAGE_KEYS.accounts, accounts);
+  writeStorage(
+    STORAGE_KEYS.users,
+    accounts.map((a) => a.user),
+  );
+}
+
+export class MockAuthError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "MockAuthError";
+    this.status = status;
+  }
+}
+
+export function mockRegisterUser(payload: RegisterPayload): AuthResponse {
+  const accounts = readAccounts();
+  const normalizedEmail = payload.email.trim().toLowerCase();
+  const fullName = payload.full_name.trim();
+
+  if (accounts.some((acc) => acc.user.email.toLowerCase() === normalizedEmail)) {
+    throw new MockAuthError("Email này đã được đăng ký.", 409);
+  }
+
+  const nextId = accounts.reduce((max, acc) => Math.max(max, Number(acc.user.id) || 0), 0) + 1;
+  const newUser: UserRead = {
+    id: nextId,
+    email: normalizedEmail,
+    full_name: fullName,
+    role: "marketer",
+    token_quota: 100_000,
+    tokens_consumed: 0,
+  };
+  writeAccounts([...accounts, { user: newUser, password: payload.password }]);
+
+  return {
+    access_token: `mock-token-${newUser.id}`,
+    token_type: "bearer",
+    user: newUser,
+  };
+}
+
+export function mockLoginUser(payload: LoginPayload): AuthResponse {
+  const accounts = readAccounts();
+  const normalizedEmail = payload.email.trim().toLowerCase();
+  const matched = accounts.find((acc) => acc.user.email.toLowerCase() === normalizedEmail);
+
+  if (!matched) {
+    throw new MockAuthError("Tài khoản chưa tồn tại. Vui lòng đăng ký trước khi đăng nhập.", 401);
+  }
+  if (matched.password !== payload.password) {
+    throw new MockAuthError("Mật khẩu không đúng.", 401);
+  }
+
+  return {
+    access_token: `mock-token-${matched.user.id}`,
+    token_type: "bearer",
+    user: matched.user,
+  };
+}
+
+export function mockListCampaigns(includeDeleted = false): CampaignRead[] {
+  const campaigns = readStorage<Record<string, CampaignRead>>(STORAGE_KEYS.campaigns, {
+    [String(DEMO_CAMPAIGN.id)]: DEMO_CAMPAIGN,
+  });
+  return Object.values(campaigns).filter((c) => includeDeleted || !c.deleted_at);
+}
+
+export function mockSoftDeleteCampaign(campaignId: number | string): CampaignRead {
+  const campaigns = readStorage<Record<string, CampaignRead>>(STORAGE_KEYS.campaigns, {
+    [String(DEMO_CAMPAIGN.id)]: DEMO_CAMPAIGN,
+  });
+  const key = String(campaignId);
+  const current = campaigns[key] || { ...DEMO_CAMPAIGN, id: key };
+  const updated: CampaignRead = { ...current, deleted_at: new Date().toISOString() };
+  campaigns[key] = updated;
+  writeStorage(STORAGE_KEYS.campaigns, campaigns);
+  return updated;
+}
+
+export function mockRestoreCampaign(campaignId: number | string): CampaignRead {
+  const campaigns = readStorage<Record<string, CampaignRead>>(STORAGE_KEYS.campaigns, {
+    [String(DEMO_CAMPAIGN.id)]: DEMO_CAMPAIGN,
+  });
+  const key = String(campaignId);
+  const current = campaigns[key] || { ...DEMO_CAMPAIGN, id: key };
+  const updated: CampaignRead = { ...current, deleted_at: null };
+  campaigns[key] = updated;
+  writeStorage(STORAGE_KEYS.campaigns, campaigns);
+  return updated;
+}
+
+export function mockInterjectSession(sessionId: number | string, question: string): SessionRead {
+  return mockUpdateSession(sessionId, { pending_interject: question });
+}
+
+export function mockResumeSession(sessionId: number | string, maxTokens?: number): SessionRead {
+  const patch: Partial<SessionRead> = { status: "running" };
+  if (maxTokens && maxTokens > 0) {
+    patch.estimated_tokens = maxTokens;
+    patch.estimated_cost_usd = Number(((maxTokens * 0.6) / 1_000_000).toFixed(4));
+  }
+  return mockUpdateSession(sessionId, patch);
+}
+
+export function mockListAdminPendingPersonas(): PersonaRead[] {
+  return mockListPersonas().filter((p) => p.status === "draft");
+}
+
+export function mockApproveAdminPersona(personaId: number | string): PersonaRead {
+  const list = mockListPersonas();
+  const updated = list.map((p) => (String(p.id) === String(personaId) ? { ...p, status: "published" as const } : p));
+  writeStorage(STORAGE_KEYS.personas, updated);
+  return updated.find((p) => String(p.id) === String(personaId)) || updated[0];
+}
+
+export function mockListAdminUsers(): UserRead[] {
+  return readAccounts().map((acc) => acc.user);
+}
+
+export function mockUpdateAdminUserQuota(userId: number | string, tokenQuota: number): UserRead {
+  const accounts = readAccounts();
+  const updated = accounts.map((acc) =>
+    String(acc.user.id) === String(userId)
+      ? { ...acc, user: { ...acc.user, token_quota: tokenQuota } }
+      : acc,
+  );
+  writeAccounts(updated);
+  return (updated.find((acc) => String(acc.user.id) === String(userId)) || updated[0]).user;
+}
+
+export function mockGetAdminMetrics(): AdminMetricsRead {
+  const users = mockListAdminUsers();
+  const pending = mockListAdminPendingPersonas().length;
+  return {
+    total_users: users.length,
+    total_campaigns: mockListCampaigns(false).length,
+    total_sessions: 1,
+    completed_sessions: 1,
+    failed_sessions: 0,
+    total_messages: 9,
+    total_tokens_used: 9850,
+    estimated_total_cost_usd: 0.0059,
+    total_retries: 1,
+    blocked_messages: 0,
+    guardrail_pass_rate: 100.0,
+    pending_personas: pending,
+    avg_turn_latency_sec: 1.85,
   };
 }

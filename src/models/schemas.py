@@ -101,6 +101,7 @@ PersonaStatus = Literal["draft", "published"]
 SessionStatus = Literal["created", "running", "stopped_budget", "stopped_user", "completed", "failed"]
 DecisionType = Literal["buy", "consider", "not_buy"]
 SentimentType = Literal["positive", "neutral", "negative"]
+EmotionType = Literal["positive", "neutral", "negative"]
 
 
 # --- User ---
@@ -178,7 +179,7 @@ class InputSafetyError(BaseModel):
     """Body chung cho lỗi Guardrails ở form Persona và Campaign."""
 
     detail: str
-    field: Literal["description", "message"]
+    field: Literal["description", "message", "document"]
 
 
 # --- Persona ---
@@ -244,6 +245,7 @@ class CampaignRead(CampaignCreate):
 
     id: int | str
     user_id: int | str
+    deleted_at: datetime | None = None
 
 
 # --- Session ---
@@ -279,6 +281,51 @@ class SessionRead(BaseModel):
     budget_confirmed: bool = False
     token_used: int = 0
     status: SessionStatus = "created"
+    pending_interject: str | None = None
+
+
+class InterjectRequest(BaseModel):
+    """Câu hỏi điều phối viên chen vào giữa phiên thảo luận (US-07)."""
+
+    question: str = Field(..., min_length=3, max_length=500)
+
+    @field_validator("question")
+    @classmethod
+    def _clean_question(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 3:
+            raise ValueError("Câu hỏi chen ngang phải có ít nhất 3 ký tự.")
+        return cleaned
+
+
+class ResumeSessionRequest(BaseModel):
+    """Tùy chọn tăng ngân sách khi tiếp tục một phiên bị gián đoạn."""
+
+    max_tokens: int | None = Field(default=None, ge=1)
+
+
+class UserQuotaUpdate(BaseModel):
+    """Payload Admin cập nhật hạn mức token_quota cho user."""
+
+    token_quota: int = Field(..., ge=0, le=100_000_000)
+
+
+class AdminMetricsRead(BaseModel):
+    """Số liệu giám sát hệ thống cho Admin Dashboard."""
+
+    total_users: int
+    total_campaigns: int
+    total_sessions: int
+    completed_sessions: int
+    failed_sessions: int
+    total_messages: int
+    total_tokens_used: int
+    estimated_total_cost_usd: float
+    total_retries: int
+    blocked_messages: int
+    guardrail_pass_rate: float
+    pending_personas: int
+    avg_turn_latency_sec: float
 
 
 # --- Message ---
@@ -296,6 +343,7 @@ class MessageRead(BaseModel):
     round_number: int
     content: str
     decision: DecisionType | None = None
+    emotion: EmotionType = "neutral"
     retry_count: int = 0
     is_blocked: bool = False
     created_at: datetime
@@ -315,6 +363,7 @@ class AgentTurnOutput(BaseModel):
 
     content: str
     decision: DecisionType
+    emotion: EmotionType = "neutral"
 
 
 # --- Report ---
