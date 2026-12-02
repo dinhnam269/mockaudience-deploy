@@ -1,3 +1,4 @@
+import { getStoredAuth, type AuthUser } from "./auth";
 import {
   delay,
   mockCreateCampaign,
@@ -17,6 +18,25 @@ export type UserRole = "marketer" | "admin";
 export type SexType = "Nam" | "Nữ";
 export type ZoneType = "Đô Thị" | "Nông Thôn";
 export type PersonaStatus = "draft" | "published";
+
+export type UserRead = AuthUser;
+
+export interface AuthResponse {
+  access_token: string;
+  token_type: "bearer";
+  user: UserRead;
+}
+
+export interface RegisterPayload {
+  full_name: string;
+  email: string;
+  password: string;
+}
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
 
 export interface PersonaBase {
   source_uuid?: string | null;
@@ -179,11 +199,24 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
 
   const headers = new Headers(options.headers);
-  Object.entries(DEFAULT_AUTH_HEADERS).forEach(([key, value]) => {
-    if (!headers.has(key)) {
-      headers.set(key, value);
+  const storedAuth = getStoredAuth();
+  if (storedAuth?.access_token) {
+    if (!headers.has("Authorization")) {
+      headers.set("Authorization", `Bearer ${storedAuth.access_token}`);
     }
-  });
+    if (!headers.has("X-User-Id")) {
+      headers.set("X-User-Id", String(storedAuth.user.id));
+    }
+    if (!headers.has("X-User-Role")) {
+      headers.set("X-User-Role", storedAuth.user.role);
+    }
+  } else {
+    Object.entries(DEFAULT_AUTH_HEADERS).forEach(([key, value]) => {
+      if (!headers.has(key)) {
+        headers.set(key, value);
+      }
+    });
+  }
 
   if (!isFormData && options.body !== undefined && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
@@ -192,10 +225,18 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     headers.delete("Content-Type");
   }
 
-  const response = await fetch(url, {
-    ...options,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new ApiError(
+      `Không thể kết nối tới Backend API. Hãy chắc chắn FastAPI đang chạy tại ${API_V1_BASE}`,
+      0,
+    );
+  }
 
   const contentType = response.headers.get("content-type") || "";
   const isJson = contentType.includes("application/json");
@@ -359,6 +400,64 @@ export async function getCampaign(campaignId: number | string): Promise<Campaign
     return mockGetCampaign(campaignId);
   }
   return apiFetch<CampaignRead>(`/campaigns/${campaignId}`, {
+    method: "GET",
+    cache: "no-store",
+  });
+}
+
+export async function registerUser(payload: RegisterPayload): Promise<AuthResponse> {
+  if (USE_MOCK) {
+    await delay(300);
+    return {
+      access_token: "mock-token",
+      token_type: "bearer",
+      user: {
+        id: 1,
+        email: payload.email.trim().toLowerCase(),
+        full_name: payload.full_name.trim(),
+        role: "marketer",
+        token_quota: 100_000,
+        tokens_consumed: 0,
+      },
+    };
+  }
+  return apiFetch<AuthResponse>("/auth/register", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function loginUser(payload: LoginPayload): Promise<AuthResponse> {
+  if (USE_MOCK) {
+    await delay(300);
+    const email = payload.email.trim().toLowerCase();
+    const isAdmin = email === "admin@example.test";
+    return {
+      access_token: "mock-token",
+      token_type: "bearer",
+      user: {
+        id: isAdmin ? 2 : 1,
+        email,
+        full_name: isAdmin ? "Admin Demo" : "Marketer Demo",
+        role: isAdmin ? "admin" : "marketer",
+        token_quota: 100_000,
+        tokens_consumed: 0,
+      },
+    };
+  }
+  return apiFetch<AuthResponse>("/auth/login", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function getCurrentUser(): Promise<UserRead> {
+  if (USE_MOCK) {
+    const stored = getStoredAuth();
+    if (stored) return stored.user;
+    throw new ApiError("Chưa đăng nhập", 401);
+  }
+  return apiFetch<UserRead>("/auth/me", {
     method: "GET",
     cache: "no-store",
   });

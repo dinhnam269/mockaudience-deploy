@@ -1,8 +1,10 @@
 import json
 import os
 from pathlib import Path
+
 from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
+
 from src.agents.focus_group_guardrails import check_input_safety
 from src.models.schemas import PersonaCreate
 
@@ -22,7 +24,7 @@ SAMPLES_PATH = Path("data/nemotron_samples.json")
 def _load_few_shot_text(limit: int = 2) -> str:
     if not SAMPLES_PATH.exists():
         return ""
-    with open(SAMPLES_PATH, "r", encoding="utf-8") as f:
+    with open(SAMPLES_PATH, encoding="utf-8") as f:
         rows = json.load(f)[:limit]
     examples = []
     for i, r in enumerate(rows, 1):

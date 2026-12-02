@@ -7,6 +7,7 @@ import {
   Check,
   ChevronRight,
   ClipboardList,
+  LogOut,
   Menu,
   MessageSquareText,
   Sparkles,
@@ -14,6 +15,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { useAuth } from "./AuthProvider";
 
 interface AppShellProps {
   breadcrumb: string;
@@ -37,6 +39,10 @@ const STEPPER_STEPS = [
 export function AppShell({ breadcrumb, currentStep = 1, children }: AppShellProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { user, logout } = useAuth();
+
+  const displayName = user?.full_name?.trim() || user?.email || "Marketer Demo";
+  const roleLabel = user?.role === "admin" ? "Admin" : "Marketer";
 
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between">
@@ -66,7 +72,7 @@ export function AppShell({ breadcrumb, currentStep = 1, children }: AppShellProp
         <div className="px-3 pt-4">
           <div className="rounded-lg border border-slate-200/80 bg-slate-50/80 px-3 py-2">
             <div className="text-[11px] font-medium uppercase tracking-wider text-slate-400">Workspace</div>
-            <div className="mt-0.5 text-xs font-semibold text-slate-800">P-167 Team • Marketer</div>
+            <div className="mt-0.5 text-xs font-semibold text-slate-800">P-167 Team • {roleLabel}</div>
           </div>
         </div>
 
@@ -103,15 +109,39 @@ export function AppShell({ breadcrumb, currentStep = 1, children }: AppShellProp
       </div>
 
       {/* Bottom Sidebar Footer */}
-      <div className="border-t border-slate-200/80 p-3">
-        <div className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
-          <UserCircle2 className="h-7 w-7 shrink-0 text-slate-400" />
-          <div className="min-w-0">
-            <div className="truncate text-xs font-semibold text-slate-800">Marketer Demo</div>
-            <div className="text-[11px] text-slate-500">X-User-Id: 1</div>
+      <div className="border-t border-slate-200/80 p-3 space-y-2">
+        <div className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <UserCircle2 className="h-7 w-7 shrink-0 text-slate-400" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="truncate text-xs font-semibold text-slate-800">{displayName}</span>
+                <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                  {roleLabel}
+                </span>
+              </div>
+              <div className="truncate text-[11px] text-slate-500">
+                {user?.email || `X-User-Id: ${user?.id ?? 1}`}
+              </div>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={logout}
+            title="Đăng xuất"
+            aria-label="Đăng xuất"
+            className="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-800"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
         </div>
-        <p className="mt-2 px-2 text-[11px] leading-relaxed text-slate-400 italic">
+        {user && (
+          <div className="px-2 text-[11px] text-slate-500">
+            Quota: {user.tokens_consumed.toLocaleString("vi-VN")} /{" "}
+            {user.token_quota.toLocaleString("vi-VN")} tokens
+          </div>
+        )}
+        <p className="px-2 text-[11px] leading-relaxed text-slate-400 italic">
           Mô phỏng AI, tối đa 5 Persona × 5 vòng
         </p>
       </div>
@@ -153,6 +183,17 @@ export function AppShell({ breadcrumb, currentStep = 1, children }: AppShellProp
               <ChevronRight className="h-4 w-4 text-slate-400" />
               <span className="font-semibold text-slate-900">{breadcrumb}</span>
             </nav>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="hidden text-xs text-slate-500 sm:inline">{displayName}</span>
+            <button
+              type="button"
+              onClick={logout}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Đăng xuất</span>
+            </button>
           </div>
         </header>
 

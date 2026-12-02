@@ -6,11 +6,12 @@ một Pydantic schema ở đây; sai schema → exception tường minh, không 
 silent fallback.
 """
 
+import re
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 
 class ChatRequest(BaseModel):
@@ -105,10 +106,14 @@ SentimentType = Literal["positive", "neutral", "negative"]
 # --- User ---
 
 
+_EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
 class UserBase(BaseModel):
     """Shared user attributes."""
 
     email: str
+    full_name: str = ""
     role: UserRole
     token_quota: int
     tokens_consumed: int
@@ -120,6 +125,53 @@ class UserRead(UserBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int | str
+
+
+class RegisterRequest(BaseModel):
+    """Payload đăng ký tài khoản Marketer mới."""
+
+    full_name: str = Field(..., min_length=2, max_length=100)
+    email: str = Field(..., min_length=5, max_length=254)
+    password: str = Field(..., min_length=6, max_length=128)
+
+    @field_validator("full_name")
+    @classmethod
+    def _clean_full_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Họ và tên phải có ít nhất 2 ký tự.")
+        return cleaned
+
+    @field_validator("email")
+    @classmethod
+    def _clean_email(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if not _EMAIL_PATTERN.match(cleaned):
+            raise ValueError("Email không đúng định dạng.")
+        return cleaned
+
+
+class LoginRequest(BaseModel):
+    """Payload đăng nhập bằng email và mật khẩu."""
+
+    email: str = Field(..., min_length=3, max_length=254)
+    password: str = Field(..., min_length=1, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def _clean_email(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if not _EMAIL_PATTERN.match(cleaned):
+            raise ValueError("Email không đúng định dạng.")
+        return cleaned
+
+
+class AuthResponse(BaseModel):
+    """Phản hồi chuẩn sau khi đăng ký hoặc đăng nhập thành công."""
+
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    user: UserRead
 
 
 class InputSafetyError(BaseModel):

@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     # Vector Store
     chroma_persist_dir: str = "./data/chroma"
 
+    # Auth (JWT HS256)
+    auth_secret_key: str = "dev-mockaudience-secret-change-in-prod"
+    auth_token_expire_hours: int = Field(default=24, ge=1, le=720)
+
     def parsed_cors_origins(self) -> tuple[list[str], str | None]:
         """Tách danh sách origin chính xác và regex cho wildcard (VD: https://*.vercel.app)."""
         exact: list[str] = []
