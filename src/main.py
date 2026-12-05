@@ -15,6 +15,7 @@ from src.api.auth import router as auth_router
 from src.api.routes import router
 from src.api.session_results import router as session_results_router
 from src.config import get_settings
+from src.services.auth_service import hash_password
 from src.services.database import get_postgres_engine
 from src.services.session_runner import run_session
 
@@ -63,9 +64,33 @@ def _check_db_connection() -> bool:
         return False
 
 
+def _ensure_demo_users() -> None:
+    """Đảm bảo tài khoản demo Marketer & Admin luôn sẵn sàng khi khởi động Production."""
+    if settings.app_env == "test" or not settings.database_url.startswith("postgresql"):
+        return
+    try:
+        engine = get_postgres_engine(settings.database_url)
+        demo_pw_hash = hash_password("demo1234")
+        with engine.begin() as conn:
+            conn.execute(
+                text("""
+                    INSERT INTO public.users (email, full_name, password_hash, role, token_quota, tokens_consumed)
+                    VALUES
+                        ('marketer@example.test', 'Marketer Demo', :pw, 'marketer', 100000, 0),
+                        ('admin@example.test', 'Admin Demo', :pw, 'admin', 100000, 0)
+                    ON CONFLICT (email) DO UPDATE SET
+                        password_hash = COALESCE(public.users.password_hash, EXCLUDED.password_hash)
+                """),
+                {"pw": demo_pw_hash},
+            )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Skip seeding demo users on startup (%s)", type(exc).__name__)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Starting %s in %s mode", settings.app_name, settings.app_env)
+    _ensure_demo_users()
     yield
     if settings.database_url.startswith("postgresql") and get_postgres_engine.cache_info().currsize > 0:
         try:
