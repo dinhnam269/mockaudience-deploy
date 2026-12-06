@@ -14,6 +14,25 @@ Thay vì mất nhiều ngày tuyển đáp viên, hệ thống sử dụng bộ 
 
 ---
 
+## Deployed Production URLs
+
+- **Backend API (Render):** <https://mockaudience-deploy.onrender.com>
+  - Swagger UI: <https://mockaudience-deploy.onrender.com/docs>
+  - Health check: <https://mockaudience-deploy.onrender.com/health>
+- **Frontend Web (Vercel):** `<https://<your-vercel-app>.vercel.app>` *(cập nhật link Vercel Frontend chính thức sau khi hoàn tất deploy)*
+
+---
+
+## Tài liệu & Báo cáo Gate 3
+
+- [Evaluation Metrics](docs/EVALUATION_METRICS.md)
+- [Guardrails & Safety](docs/GUARDRAILS_SAFETY.md)
+- [Reliability](docs/RELIABILITY.md)
+- [Cost & Performance Report](docs/COST_PERFORMANCE_REPORT.md)
+- [Pilot Report (Real-User Validation)](docs/PILOT_REPORT.md)
+
+---
+
 ## 1. Kiến trúc giải pháp & Tech Stack
 
 ### Luồng xử lý Multi-Agent
