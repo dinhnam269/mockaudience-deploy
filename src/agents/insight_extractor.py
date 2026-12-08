@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import logging
 import os
+import re
 from typing import Any
 
 from dotenv import load_dotenv
@@ -14,11 +17,13 @@ from src.agents.llm_reliability import (
     get_langfuse_callbacks,
     invoke_with_retry_and_fallback,
 )
-from src.models.schemas import DecisionBreakdown, ReportExtracted, ReportPoint
+from src.models.schemas import DecisionBreakdown, RecommendedFix, ReportExtracted, ReportPoint
 
 load_dotenv()
 
+logger = logging.getLogger(__name__)
 _VALID_DECISIONS = ("buy", "consider", "not_buy")
+_VALID_SENTIMENTS = ("positive", "neutral", "negative")
 
 
 def _get_extractor_llm() -> ChatOpenAI:
@@ -67,6 +72,94 @@ def validate_citations(report: ReportExtracted, valid_message_ids: set[str]) -> 
         overall_sentiment=report.overall_sentiment,
         pros=_filter_points(report.pros),
         cons=_filter_points(report.cons),
+        recommended_fixes=list(report.recommended_fixes),
+    )
+
+
+def _sanitize_recommended_fixes(raw_fixes: Any) -> list[RecommendedFix]:
+    """Chuẩn hóa danh sách recommended_fixes, bỏ qua phần tử lỗi/thiếu trường để không crash."""
+    if not isinstance(raw_fixes, list):
+        return []
+    cleaned: list[RecommendedFix] = []
+    for item in raw_fixes:
+        if isinstance(item, RecommendedFix):
+            title = item.title.strip()
+            reason = item.reason.strip()
+            if title and reason:
+                cleaned.append(
+                    RecommendedFix(
+                        title=title,
+                        new_price=item.new_price.strip() if isinstance(item.new_price, str) and item.new_price.strip() else None,
+                        new_message=item.new_message.strip() if isinstance(item.new_message, str) and item.new_message.strip() else None,
+                        reason=reason,
+                    )
+                )
+        elif isinstance(item, dict):
+            title = str(item.get("title") or "").strip()
+            reason = str(item.get("reason") or "").strip()
+            if not title or not reason:
+                continue
+            raw_price = item.get("new_price")
+            raw_msg = item.get("new_message")
+            cleaned.append(
+                RecommendedFix(
+                    title=title,
+                    new_price=str(raw_price).strip() if raw_price is not None and str(raw_price).strip() else None,
+                    new_message=str(raw_msg).strip() if raw_msg is not None and str(raw_msg).strip() else None,
+                    reason=reason,
+                )
+            )
+        if len(cleaned) >= 3:
+            break
+    return cleaned
+
+
+def _parse_report_safely(raw_payload: Any) -> ReportExtracted:
+    """Parse linh hoạt output từ LLM (BaseModel, dict hoặc JSON string) kèm fallback an toàn."""
+    if isinstance(raw_payload, ReportExtracted):
+        return ReportExtracted(
+            overall_sentiment=raw_payload.overall_sentiment,
+            pros=raw_payload.pros,
+            cons=raw_payload.cons,
+            recommended_fixes=_sanitize_recommended_fixes(raw_payload.recommended_fixes),
+        )
+
+    data: Any = raw_payload
+    if isinstance(data, str):
+        text = data.strip()
+        fenced = re.search(r"```(?:json)?\s*(.*?)```", text, flags=re.DOTALL | re.IGNORECASE)
+        if fenced:
+            text = fenced.group(1).strip()
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError:
+            logger.warning("insight_extractor nhận JSON không hợp lệ; dùng fallback rỗng.")
+            return ReportExtracted(overall_sentiment="neutral", pros=[], cons=[], recommended_fixes=[])
+
+    if not isinstance(data, dict):
+        logger.warning("insight_extractor nhận payload không phải dict/model; dùng fallback rỗng.")
+        return ReportExtracted(overall_sentiment="neutral", pros=[], cons=[], recommended_fixes=[])
+
+    sentiment = data.get("overall_sentiment")
+    if sentiment not in _VALID_SENTIMENTS:
+        sentiment = "neutral"
+
+    def _safe_points(raw_points: Any) -> list[ReportPoint]:
+        if not isinstance(raw_points, list):
+            return []
+        out: list[ReportPoint] = []
+        for p in raw_points:
+            try:
+                out.append(p if isinstance(p, ReportPoint) else ReportPoint.model_validate(p))
+            except Exception:  # noqa: BLE001
+                continue
+        return out
+
+    return ReportExtracted(
+        overall_sentiment=sentiment,
+        pros=_safe_points(data.get("pros")),
+        cons=_safe_points(data.get("cons")),
+        recommended_fixes=_sanitize_recommended_fixes(data.get("recommended_fixes")),
     )
 
 
@@ -108,7 +201,11 @@ def extract_insights(messages: list[dict[str, Any]]) -> dict[str, Any]:
         "Hãy đọc toàn bộ biên bản thảo luận Focus Group và tóm tắt:\n"
         "- `overall_sentiment`: 'positive', 'neutral', hoặc 'negative'\n"
         "- `pros`: danh sách điểm tích cực nổi bật\n"
-        "- `cons`: danh sách điểm tiêu cực / rào cản nổi bật\n\n"
+        "- `cons`: danh sách điểm tiêu cực / rào cản nổi bật\n"
+        "- `recommended_fixes`: danh sách 2-3 gợi ý hành động cụ thể (Actionable Fix-It) "
+        "dựa trực tiếp trên các điểm chê/phản biện nổi bật để cải thiện sản phẩm, mức giá hoặc thông điệp. "
+        "Mỗi phần tử gồm: `title` (tên phương án ngắn gọn), `new_price` (mức giá đề xuất mới hoặc null nếu giữ nguyên), "
+        "`new_message` (thông điệp quảng cáo đề xuất mới hoặc null nếu giữ nguyên), `reason` (lý do thực tế gắn với phản hồi của khách hàng).\n\n"
         "Quy tắc bắt buộc:\n"
         "1. MỖI nhận định trong `pros` và `cons` PHẢI kèm `citations` là danh sách ID tin nhắn "
         "trích xuất chính xác từ phần `[ID: ...]` trong biên bản.\n"
@@ -133,16 +230,20 @@ def extract_insights(messages: list[dict[str, Any]]) -> dict[str, Any]:
         nonlocal token_used
         result = runner.invoke(llm_messages, config=config)
         if isinstance(result, dict) and "parsed" in result:
-            token_used += _extract_total_tokens(result.get("raw"))
-            if result.get("parsing_error") is not None or result["parsed"] is None:
-                raise ValueError(f"Lỗi parse structured output: {result.get('parsing_error')}")
-            parsed = result["parsed"]
-        else:
-            parsed = result
+            raw_msg = result.get("raw")
+            token_used += _extract_total_tokens(raw_msg)
+            if result.get("parsing_error") is None and result["parsed"] is not None:
+                return _parse_report_safely(result["parsed"])
+            raw_content = getattr(raw_msg, "content", None)
+            if isinstance(raw_content, str) and raw_content.strip():
+                logger.warning(
+                    "Structured output parse lỗi (%s); thử parse fallback từ raw content.",
+                    result.get("parsing_error"),
+                )
+                return _parse_report_safely(raw_content)
+            raise ValueError(f"Lỗi parse structured output: {result.get('parsing_error')}")
 
-        if not isinstance(parsed, ReportExtracted):
-            parsed = ReportExtracted.model_validate(parsed)
-        return parsed
+        return _parse_report_safely(result)
 
     report = invoke_with_retry_and_fallback(
         lambda: _call_and_parse(structured_llm),
@@ -158,5 +259,6 @@ def extract_insights(messages: list[dict[str, Any]]) -> dict[str, Any]:
         "overall_sentiment": validated_report.overall_sentiment,
         "pros": [p.model_dump() for p in validated_report.pros],
         "cons": [c.model_dump() for c in validated_report.cons],
+        "recommended_fixes": [f.model_dump() for f in validated_report.recommended_fixes],
         "token_used": token_used,
     }
