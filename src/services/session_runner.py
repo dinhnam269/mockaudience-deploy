@@ -144,8 +144,9 @@ def _record_progress(session_id: int, tokens: int = 0, message: dict | None = No
 
 
 def _run_turns(session_id: int, state: FocusGroupState) -> None:
-    """Stream theo node để ghi cả token retry chưa tạo ra Message."""
+    """Stream theo node để ghi cả token retry và toàn bộ message trong mỗi vòng song song."""
     initial_tokens = int(state.get("token_used", 0) or 0)
+    recorded_count = len(state.get("messages") or [])
     graph_delta = 0
     accounted = 0
     # Mỗi lượt có moderator + persona và tối đa ba retry. Default recursion_limit
@@ -165,9 +166,21 @@ def _run_turns(session_id: int, state: FocusGroupState) -> None:
                 # Callback gồm cả judge lớp 2. Graph của TV1 cũng trả usage từ raw
                 # message; lấy max để tránh đếm hai lần cùng response của Persona.
                 total = max(graph_delta, usage.total)
-                messages = update.get("messages")
-                running = _record_progress(session_id, total - accounted, messages[-1] if messages else None)
-                accounted = total
+                messages = update.get("messages") or []
+                new_messages = messages[recorded_count:]
+                recorded_count = max(recorded_count, len(messages))
+                if new_messages:
+                    running = True
+                    for msg in new_messages[:-1]:
+                        running = _record_progress(session_id, 0, msg)
+                        if not running:
+                            break
+                    if running:
+                        running = _record_progress(session_id, total - accounted, new_messages[-1])
+                        accounted = total
+                else:
+                    running = _record_progress(session_id, total - accounted, None)
+                    accounted = total
                 if not running:
                     break
         finally:

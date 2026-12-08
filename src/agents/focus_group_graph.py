@@ -2,27 +2,38 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
+import inspect
+import logging
 import mimetypes
 import os
+from collections.abc import Coroutine
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Literal, TypedDict
+from typing import Any, Literal, TypedDict, TypeVar
 
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.runnables import RunnableConfig
 from langchain_openai import ChatOpenAI
 from langgraph.graph import END, StateGraph
 from pydantic import BaseModel
 
 from src.agents.focus_group_guardrails import check_output_guardrails
 from src.agents.llm_reliability import (
+    ainvoke_with_retry_and_fallback,
     get_fallback_model_name,
     get_langfuse_callbacks,
-    invoke_with_retry_and_fallback,
 )
 from src.models.schemas import AgentTurnOutput, EmotionType
 
 load_dotenv()
+
+logger = logging.getLogger(__name__)
+_T = TypeVar("_T")
+_MAX_GUARDRAIL_RETRIES = 3
+_DEFAULT_PERSONA_TIMEOUT_SEC = 45.0
 
 
 class _IntermediateTurnOutput(BaseModel):
@@ -35,7 +46,8 @@ class _IntermediateTurnOutput(BaseModel):
 class FocusGroupState(TypedDict, total=False):
     """State schema cho phiên thảo luận nhóm tập trung (Focus Group)."""
 
-    campaign: dict  # product_name, description, price, message, image_urls
+    campaign: dict  # product_name, description, price, message, image_urls, competitor_info
+    competitor_info: dict | str | None
     personas: list[dict]  # Danh sách persona theo schema PersonaRead / PersonaCreate
     rounds: int  # Mặc định 3
     current_round: int  # Bắt đầu từ 1
@@ -183,32 +195,91 @@ def _format_history(messages: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def persona_agent_node(state: FocusGroupState) -> dict:
-    """Node đóng vai từng persona phản hồi chiến dịch sản phẩm (hỗ trợ OpenAI Vision)."""
-    personas = state.get("personas", [])
-    if not personas:
-        raise ValueError("Danh sách personas không được rỗng.")
+def _format_competitor_info(competitor_info: Any) -> str:
+    """Chuẩn hóa thông tin đối thủ cạnh tranh (str, dict hoặc Pydantic model) thành chuỗi ngữ cảnh."""
+    if competitor_info is None:
+        return ""
+    if isinstance(competitor_info, BaseModel):
+        competitor_info = competitor_info.model_dump()
+    if isinstance(competitor_info, str):
+        return competitor_info.strip()
+    if isinstance(competitor_info, dict):
+        name = str(competitor_info.get("name") or "").strip()
+        price = str(competitor_info.get("price") or "").strip()
+        highlights = str(competitor_info.get("highlights") or "").strip()
+        parts: list[str] = []
+        if name:
+            parts.append(f"Tên đối thủ: {name}")
+        if price:
+            parts.append(f"Mức giá đối thủ: {price}")
+        if highlights:
+            parts.append(f"Điểm nổi bật: {highlights}")
+        return " | ".join(parts)
+    return str(competitor_info).strip()
 
-    idx = state.get("current_speaker_idx", 0)
-    persona = personas[idx]
-    campaign = state.get("campaign", {})
-    rounds = state.get("rounds", 3)
-    current_round = state.get("current_round", 1)
-    round_prompt = state.get("round_prompt", "")
-    history = state.get("messages", [])
-    token_used = state.get("token_used", 0)
-    retry_count = state.get("retry_count", 0)
-    guardrail_feedback = state.get("guardrail_feedback")
 
-    persona_id = persona.get("id", idx)
+def _get_persona_timeout_seconds() -> float:
+    """Thời gian chờ tối đa (giây) cho mỗi lượt gọi LLM của 1 persona."""
+    raw = os.getenv("PERSONA_TURN_TIMEOUT_SEC", "").strip()
+    if raw:
+        try:
+            val = float(raw)
+            if val > 0:
+                return val
+        except ValueError:
+            pass
+    return _DEFAULT_PERSONA_TIMEOUT_SEC
+
+
+def _merge_callbacks(config: RunnableConfig | None) -> dict[str, Any] | None:
+    """Gộp callback truyền từ graph config (vd SessionUsage) và Langfuse callbacks."""
+    merged: list[Any] = []
+    if isinstance(config, dict):
+        cfg_callbacks = config.get("callbacks")
+        if isinstance(cfg_callbacks, list):
+            merged.extend(cfg_callbacks)
+        elif hasattr(cfg_callbacks, "handlers"):
+            merged.extend(cfg_callbacks.handlers)
+        elif cfg_callbacks is not None:
+            merged.append(cfg_callbacks)
+    for cb in get_langfuse_callbacks():
+        if cb not in merged:
+            merged.append(cb)
+    return {"callbacks": merged} if merged else None
+
+
+async def _acall_structured(
+    structured_llm: Any,
+    llm_messages: list[Any],
+    config: dict[str, Any] | None,
+) -> Any:
+    """Gọi structured LLM bất đồng bộ; hỗ trợ cả Runnable thật lẫn MagicMock sync trong test."""
+    ainvoke_fn = getattr(structured_llm, "ainvoke", None)
+    if inspect.iscoroutinefunction(ainvoke_fn):
+        return await ainvoke_fn(llm_messages, config=config)
+    return await asyncio.to_thread(structured_llm.invoke, llm_messages, config=config)
+
+
+def _run_async(coro: Coroutine[Any, Any, _T]) -> _T:
+    """Chạy coroutine an toàn dù thread hiện tại đã có event loop hay chưa."""
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        return executor.submit(asyncio.run, coro).result()
+
+
+def _build_persona_system_content(persona: dict) -> str:
+    """Tạo system prompt chuẩn cho 1 persona."""
     persona_name = persona["name"]
     persona_sys_prompt = persona.get("system_prompt", "")
     pain_points = persona.get("pain_points", [])
     speaking_style = persona.get("speaking_style", "")
     income_level = persona.get("income_level", "")
-
     pain_points_text = ", ".join(pain_points) if pain_points else "Không có"
-    system_content = (
+
+    return (
         f"{persona_sys_prompt}\n\n"
         f"Thông tin bổ sung về nhân vật ({persona_name}):\n"
         f"- Mức thu nhập: {income_level or 'Trung bình'}\n"
@@ -220,123 +291,280 @@ def persona_agent_node(state: FocusGroupState) -> dict:
         "tuyệt đối không nói giọng trợ lý AI hay văn mẫu."
     )
 
+
+def _build_fallback_message(
+    persona_id: Any,
+    persona_name: str,
+    current_round: int,
+    rounds: int,
+    retry_count: int,
+    content: str,
+    decision: Any = None,
+) -> dict[str, Any]:
+    """Tạo message dự phòng khi persona gặp lỗi, timeout hoặc vượt quá số lần sửa guardrail."""
+    final_decision = decision
+    if final_decision is None and current_round >= rounds:
+        final_decision = "consider"
+    return {
+        "persona_id": persona_id,
+        "persona_name": persona_name,
+        "round_number": current_round,
+        "content": content,
+        "decision": final_decision,
+        "emotion": "neutral",
+        "is_blocked": True,
+        "retry_count": retry_count,
+    }
+
+
+async def _run_single_persona_async(
+    idx: int,
+    persona: dict,
+    campaign: dict,
+    history: list[dict],
+    round_prompt: str,
+    current_round: int,
+    rounds: int,
+    image_parts: list[dict[str, Any]],
+    call_config: dict[str, Any] | None,
+    initial_guardrail_feedback: str | None = None,
+    competitor_info: Any = None,
+) -> tuple[dict[str, Any], int]:
+    """Thực thi bất đồng bộ lượt phản hồi của 1 persona (kèm retry guardrail và fallback lỗi/timeout)."""
+    persona_id = persona.get("id", idx)
+    persona_name = persona["name"]
+    system_content = _build_persona_system_content(persona)
     raw_doc_text = (campaign.get("document_text") or "").strip()
     doc_section = (
         f"\n- Tài liệu / Thông số đính kèm:\n{raw_doc_text[:4000]}\n"
         if raw_doc_text
         else ""
     )
-    feedback_note = (
-        f"\n\nLưu ý sửa lỗi từ lượt trước: {guardrail_feedback}. Hãy trả lời lại tự nhiên, đúng vai nhân vật."
-        if guardrail_feedback
+    competitor_text = _format_competitor_info(
+        competitor_info if competitor_info is not None else campaign.get("competitor_info")
+    )
+    competitor_section = (
+        f"\n- Thông tin đối thủ cạnh tranh:\n{competitor_text}\n"
+        "  (Hãy chủ động so sánh trực tiếp mức giá và giá trị của sản phẩm đang đánh giá với đối thủ này khi phản biện.)"
+        if competitor_text
         else ""
     )
-    product_block = (
-        f"Thông tin sản phẩm cần đánh giá:\n"
-        f"- Tên sản phẩm: {campaign.get('product_name', '')}\n"
-        f"- Mô tả: {campaign.get('description') or 'Không có'}\n"
-        f"- Mức giá: {campaign.get('price', '')}\n"
-        f"- Thông điệp quảng cáo: {campaign.get('message', '')}"
-        f"{doc_section}\n\n"
-        f"Diễn biến thảo luận trước đó:\n{_format_history(history)}\n\n"
-        f"Câu hỏi từ điều phối viên:\n{round_prompt}{feedback_note}"
-    )
-
-    user_content: list[dict[str, Any]] = [{"type": "text", "text": product_block}]
-    for img_url in campaign.get("image_urls", []):
-        user_content.append(
-            {
-                "type": "image_url",
-                "image_url": {"url": image_to_data_url(img_url), "detail": "low"},
-            }
-        )
+    history_text = _format_history(history)
 
     llm = _get_persona_llm()
     fallback_llm = _get_fallback_persona_llm()
-    llm_messages = [
-        SystemMessage(content=system_content),
-        HumanMessage(content=user_content),
-    ]
-    callbacks = get_langfuse_callbacks()
-    config = {"callbacks": callbacks} if callbacks else None
+    schema = _IntermediateTurnOutput if current_round < rounds else AgentTurnOutput
+    structured_llm = llm.with_structured_output(schema, include_raw=True)
+    fallback_structured = fallback_llm.with_structured_output(schema, include_raw=True)
+    timeout_sec = _get_persona_timeout_seconds()
 
-    if current_round < rounds:
-        structured_llm = llm.with_structured_output(_IntermediateTurnOutput, include_raw=True)
-        fallback_structured = fallback_llm.with_structured_output(_IntermediateTurnOutput, include_raw=True)
-        result = invoke_with_retry_and_fallback(
-            lambda: structured_llm.invoke(llm_messages, config=config),
-            lambda: fallback_structured.invoke(llm_messages, config=config),
+    turn_tokens = 0
+    guardrail_feedback = initial_guardrail_feedback
+    last_decision: Any = None
+
+    for attempt in range(_MAX_GUARDRAIL_RETRIES + 1):
+        feedback_note = (
+            f"\n\nLưu ý sửa lỗi từ lượt trước: {guardrail_feedback}. Hãy trả lời lại tự nhiên, đúng vai nhân vật."
+            if guardrail_feedback
+            else ""
         )
-        parsed_mid: _IntermediateTurnOutput = result["parsed"]
-        raw_msg = result.get("raw")
-        content = parsed_mid.content.strip()
-        decision = None
-        emotion: EmotionType = parsed_mid.emotion
-        turn_tokens = _extract_total_tokens(raw_msg)
-    else:
-        structured_llm = llm.with_structured_output(AgentTurnOutput, include_raw=True)
-        fallback_structured = fallback_llm.with_structured_output(AgentTurnOutput, include_raw=True)
-        result = invoke_with_retry_and_fallback(
-            lambda: structured_llm.invoke(llm_messages, config=config),
-            lambda: fallback_structured.invoke(llm_messages, config=config),
+        product_block = (
+            f"Thông tin sản phẩm cần đánh giá:\n"
+            f"- Tên sản phẩm: {campaign.get('product_name', '')}\n"
+            f"- Mô tả: {campaign.get('description') or 'Không có'}\n"
+            f"- Mức giá: {campaign.get('price', '')}\n"
+            f"- Thông điệp quảng cáo: {campaign.get('message', '')}"
+            f"{doc_section}"
+            f"{competitor_section}\n\n"
+            f"Diễn biến thảo luận trước đó:\n{history_text}\n\n"
+            f"Câu hỏi từ điều phối viên:\n{round_prompt}{feedback_note}"
         )
-        parsed: AgentTurnOutput = result["parsed"]
+        user_content: list[dict[str, Any]] = [{"type": "text", "text": product_block}, *image_parts]
+        llm_messages = [
+            SystemMessage(content=system_content),
+            HumanMessage(content=user_content),
+        ]
+
+        try:
+            result = await ainvoke_with_retry_and_fallback(
+                lambda: _acall_structured(structured_llm, llm_messages, call_config),
+                lambda: _acall_structured(fallback_structured, llm_messages, call_config),
+                timeout_seconds=timeout_sec,
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(
+                "Persona %s lỗi/timeout ở vòng %d: %s — dùng fallback message.",
+                persona_name,
+                current_round,
+                type(exc).__name__,
+            )
+            return (
+                _build_fallback_message(
+                    persona_id=persona_id,
+                    persona_name=persona_name,
+                    current_round=current_round,
+                    rounds=rounds,
+                    retry_count=attempt,
+                    content=f"{persona_name} tạm thời chưa thể phản hồi ở vòng này.",
+                    decision=last_decision,
+                ),
+                turn_tokens,
+            )
+
+        parsed = result["parsed"]
         raw_msg = result.get("raw")
+        turn_tokens += _extract_total_tokens(raw_msg)
         content = parsed.content.strip()
-        decision = parsed.decision
-        emotion = parsed.emotion
-        turn_tokens = _extract_total_tokens(raw_msg)
+        decision = None if current_round < rounds else parsed.decision
+        last_decision = decision
+        emotion: EmotionType = parsed.emotion
 
-    is_valid, reason = check_output_guardrails(content, persona, history)
-    if not is_valid:
-        if retry_count < 3:
-            return {
-                "retry_count": retry_count + 1,
-                "guardrail_feedback": reason,
-                "token_used": token_used + turn_tokens,
-            }
-        new_message = {
-            "persona_id": persona_id,
-            "persona_name": persona_name,
-            "round_number": current_round,
-            "content": f"{persona_name} đang suy nghĩ thêm...",
-            "decision": decision,
-            "emotion": "neutral",
-            "is_blocked": True,
-            "retry_count": 3,
+        is_valid, reason = await asyncio.to_thread(check_output_guardrails, content, persona, history)
+        if is_valid:
+            return (
+                {
+                    "persona_id": persona_id,
+                    "persona_name": persona_name,
+                    "round_number": current_round,
+                    "content": content,
+                    "decision": decision,
+                    "emotion": emotion,
+                    "is_blocked": False,
+                    "retry_count": attempt,
+                },
+                turn_tokens,
+            )
+
+        guardrail_feedback = reason
+
+    return (
+        _build_fallback_message(
+            persona_id=persona_id,
+            persona_name=persona_name,
+            current_round=current_round,
+            rounds=rounds,
+            retry_count=_MAX_GUARDRAIL_RETRIES,
+            content=f"{persona_name} đang suy nghĩ thêm...",
+            decision=last_decision,
+        ),
+        turn_tokens,
+    )
+
+
+async def _run_round_personas_async(
+    active_personas: list[tuple[int, dict]],
+    campaign: dict,
+    history: list[dict],
+    round_prompt: str,
+    current_round: int,
+    rounds: int,
+    image_parts: list[dict[str, Any]],
+    call_config: dict[str, Any] | None,
+    guardrail_feedback: str | None = None,
+    competitor_info: Any = None,
+) -> tuple[list[dict[str, Any]], int]:
+    """Chạy đồng thời tất cả persona trong cùng 1 vòng thảo luận bằng asyncio.gather."""
+    tasks = [
+        _run_single_persona_async(
+            idx=idx,
+            persona=persona,
+            campaign=campaign,
+            history=history,
+            round_prompt=round_prompt,
+            current_round=current_round,
+            rounds=rounds,
+            image_parts=image_parts,
+            call_config=call_config,
+            initial_guardrail_feedback=guardrail_feedback,
+            competitor_info=competitor_info,
+        )
+        for idx, persona in active_personas
+    ]
+    results = await asyncio.gather(*tasks, return_exceptions=True)
+
+    round_messages: list[dict[str, Any]] = []
+    round_tokens = 0
+    for (idx, persona), item in zip(active_personas, results):
+        if isinstance(item, BaseException):
+            persona_name = persona.get("name", f"Persona {idx}")
+            logger.error(
+                "Lỗi không mong đợi ở persona %s vòng %d: %s",
+                persona_name,
+                current_round,
+                type(item).__name__,
+            )
+            round_messages.append(
+                _build_fallback_message(
+                    persona_id=persona.get("id", idx),
+                    persona_name=persona_name,
+                    current_round=current_round,
+                    rounds=rounds,
+                    retry_count=0,
+                    content=f"{persona_name} tạm thời chưa thể phản hồi ở vòng này.",
+                )
+            )
+            continue
+        msg, tokens = item
+        round_messages.append(msg)
+        round_tokens += tokens
+
+    return round_messages, round_tokens
+
+
+def persona_agent_node(state: FocusGroupState, config: RunnableConfig = None) -> dict:  # type: ignore[assignment]
+    """Node chạy song song các persona trong cùng 1 vòng thảo luận bằng asyncio.gather."""
+    personas = state.get("personas", [])
+    if not personas:
+        raise ValueError("Danh sách personas không được rỗng.")
+
+    start_idx = state.get("current_speaker_idx", 0)
+    if start_idx >= len(personas):
+        start_idx = 0
+    active_personas = list(enumerate(personas))[start_idx:]
+
+    campaign = state.get("campaign", {})
+    rounds = state.get("rounds", 3)
+    current_round = state.get("current_round", 1)
+    round_prompt = state.get("round_prompt", "")
+    history = state.get("messages", [])
+    token_used = state.get("token_used", 0)
+    guardrail_feedback = state.get("guardrail_feedback")
+    competitor_info = state.get("competitor_info")
+
+    image_parts: list[dict[str, Any]] = [
+        {
+            "type": "image_url",
+            "image_url": {"url": image_to_data_url(img_url), "detail": "low"},
         }
-    else:
-        new_message = {
-            "persona_id": persona_id,
-            "persona_name": persona_name,
-            "round_number": current_round,
-            "content": content,
-            "decision": decision,
-            "emotion": emotion,
-            "is_blocked": False,
-            "retry_count": retry_count,
-        }
+        for img_url in campaign.get("image_urls", [])
+    ]
+    call_config = _merge_callbacks(config)
 
-    updated_messages = [*history, new_message]
+    round_messages, round_tokens = _run_async(
+        _run_round_personas_async(
+            active_personas=active_personas,
+            campaign=campaign,
+            history=history,
+            round_prompt=round_prompt,
+            current_round=current_round,
+            rounds=rounds,
+            image_parts=image_parts,
+            call_config=call_config,
+            guardrail_feedback=guardrail_feedback,
+            competitor_info=competitor_info,
+        )
+    )
 
-    next_idx = idx + 1
-    next_round = current_round
-    reset_interject = False
-    if next_idx >= len(personas):
-        next_idx = 0
-        next_round += 1
-        reset_interject = True
-
+    updated_messages = [*history, *round_messages]
     out: dict[str, Any] = {
         "messages": updated_messages,
-        "current_speaker_idx": next_idx,
-        "current_round": next_round,
-        "token_used": token_used + turn_tokens,
+        "current_speaker_idx": 0,
+        "current_round": current_round + 1,
+        "token_used": token_used + round_tokens,
         "retry_count": 0,
         "guardrail_feedback": None,
+        "interject_question": None,
     }
-    if reset_interject:
-        out["interject_question"] = None
     return out
 
 
@@ -374,10 +602,12 @@ def init_focus_group_state(
     messages: list[dict] | None = None,
     token_used: int = 0,
     interject_fetcher: Any = None,
+    competitor_info: dict | str | None = None,
 ) -> FocusGroupState:
     """Khởi tạo FocusGroupState chuẩn để gọi focus_group_graph.invoke() hoặc .stream()."""
     state: FocusGroupState = {
         "campaign": campaign,
+        "competitor_info": competitor_info if competitor_info is not None else campaign.get("competitor_info"),
         "personas": personas,
         "rounds": rounds,
         "current_round": current_round,

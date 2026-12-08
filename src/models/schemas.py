@@ -226,6 +226,14 @@ class PersonaRead(PersonaCreate):
 # --- Campaign ---
 
 
+class CompetitorInfo(BaseModel):
+    """Thông tin đối thủ cạnh tranh để Persona so sánh trực tiếp."""
+
+    name: str = Field(..., min_length=1)
+    price: str | None = None
+    highlights: str | None = None
+
+
 class CampaignCreate(BaseModel):
     """Payload for creating a focus-group campaign."""
 
@@ -235,6 +243,7 @@ class CampaignCreate(BaseModel):
     price: str
     message: str
     document_text: str | None = None
+    competitor_info: CompetitorInfo | str | None = None
     persona_ids: list[int | str] = Field(..., min_length=3, max_length=5)
 
 
@@ -384,12 +393,22 @@ class DecisionBreakdown(BaseModel):
     not_buy: int
 
 
+class RecommendedFix(BaseModel):
+    """Actionable product, pricing, or messaging fix suggested from focus-group feedback."""
+
+    title: str
+    new_price: str | None = None
+    new_message: str | None = None
+    reason: str
+
+
 class ReportExtracted(BaseModel):
     """Structured output for insight_extractor."""
 
     overall_sentiment: SentimentType
     pros: list[ReportPoint]
     cons: list[ReportPoint]
+    recommended_fixes: list[RecommendedFix] = Field(default_factory=list)
 
 
 class ReportRead(ReportExtracted):
