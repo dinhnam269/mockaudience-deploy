@@ -7,6 +7,7 @@ import {
   ArrowRight,
   CheckCircle2,
   FileText,
+  Layers,
   Loader2,
   MessageSquareText,
   Play,
@@ -14,6 +15,7 @@ import {
   RotateCcw,
   Trash2,
 } from "lucide-react";
+import { AggregateReportPanel } from "@/components/AggregateReportPanel";
 import { AppShell } from "@/components/AppShell";
 import {
   listCampaigns,
@@ -28,6 +30,7 @@ export default function SessionsIndexPage() {
   const [campaigns, setCampaigns] = useState<CampaignRead[]>([]);
   const [isLoadingCampaigns, setIsLoadingCampaigns] = useState(true);
   const [busyCampaignId, setBusyCampaignId] = useState<string | null>(null);
+  const [expandedAggregateId, setExpandedAggregateId] = useState<string | null>(null);
   const [campaignError, setCampaignError] = useState<string | null>(null);
 
   async function fetchCampaigns() {
@@ -177,38 +180,66 @@ export default function SessionsIndexPage() {
           )}
 
           <div className="space-y-2.5">
-            {activeCampaigns.map((camp) => (
+            {activeCampaigns.map((camp) => {
+              const isMultiGroup = camp.persona_ids.length >= 6;
+              const isExpanded = expandedAggregateId === String(camp.id);
+              return (
               <div
                 key={String(camp.id)}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-100 bg-indigo-50/30 p-3.5 dark:border-slate-800 dark:bg-slate-800/50"
+                className="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/30 p-3.5 dark:border-slate-800 dark:bg-slate-800/50"
               >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                      #{camp.id} • {camp.product_name}
-                    </span>
-                    <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-900/70 dark:text-indigo-300">
-                      {camp.price}
-                    </span>
-                    {camp.document_text && (
-                      <span className="inline-flex items-center gap-1 rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:bg-violet-900/70 dark:text-violet-300">
-                        <FileText className="h-2.5 w-2.5" /> PDF/TXT
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                        #{camp.id} • {camp.product_name}
                       </span>
-                    )}
+                      <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-900/70 dark:text-indigo-300">
+                        {camp.price}
+                      </span>
+                      {isMultiGroup && (
+                        <span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300">
+                          <Layers className="h-2.5 w-2.5" /> Đa nhóm ({camp.persona_ids.length} Persona)
+                        </span>
+                      )}
+                      {camp.document_text && (
+                        <span className="inline-flex items-center gap-1 rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:bg-violet-900/70 dark:text-violet-300">
+                          <FileText className="h-2.5 w-2.5" /> PDF/TXT
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">{camp.message}</p>
                   </div>
-                  <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">{camp.message}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isMultiGroup && (
+                      <button
+                        type="button"
+                        onClick={() => setExpandedAggregateId(isExpanded ? null : String(camp.id))}
+                        className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-50 dark:border-slate-700 dark:bg-slate-800 dark:text-indigo-300"
+                      >
+                        <Layers className="h-3 w-3" />
+                        <span>{isExpanded ? "Ẩn báo cáo đa nhóm" : "Xem báo cáo đa nhóm"}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleSoftDelete(camp.id)}
+                      disabled={busyCampaignId === String(camp.id)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:border-red-300 hover:text-red-600 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:text-red-400"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      <span>Xóa mềm (7 ngày)</span>
+                    </button>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void handleSoftDelete(camp.id)}
-                  disabled={busyCampaignId === String(camp.id)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:border-red-300 hover:text-red-600 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:text-red-400"
-                >
-                  <Trash2 className="h-3 w-3" />
-                  <span>Xóa mềm (7 ngày)</span>
-                </button>
+                {isMultiGroup && isExpanded && (
+                  <div className="border-t border-indigo-100 pt-3 dark:border-slate-700">
+                    <AggregateReportPanel campaignId={camp.id} personaCount={camp.persona_ids.length} />
+                  </div>
+                )}
               </div>
-            ))}
+              );
+            })}
           </div>
 
           {deletedCampaigns.length > 0 && (

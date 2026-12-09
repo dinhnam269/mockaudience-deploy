@@ -1,28 +1,33 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   Clock,
   Coins,
   Cpu,
   FileBarChart2,
   FileText,
+  Layers,
   ListChecks,
   Loader2,
   MessageSquarePlus,
   Play,
+  Printer,
   RotateCcw,
   Send,
   ShieldCheck,
+  Sparkles,
   Square,
   Trash2,
   Users,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { AggregateReportPanel } from "@/components/AggregateReportPanel";
 import { EmotionBadge, PersonaAvatar } from "@/components/PersonaAvatar";
 import {
   confirmSessionBudget,
@@ -39,6 +44,7 @@ import {
   type CampaignRead,
   type DecisionType,
   type MessageRead,
+  type RecommendedFix,
   type ReportRead,
   type SentimentType,
   type SessionRead,
@@ -141,6 +147,7 @@ function getStatusBadge(status: SessionStatus) {
 
 export default function SessionDetailPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const sessionId = params.id;
 
   const [session, setSession] = useState<SessionRead | null>(null);
@@ -151,7 +158,7 @@ export default function SessionDetailPage() {
   const [isLoadingReport, setIsLoadingReport] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<"report" | "logs">("report");
+  const [activeTab, setActiveTab] = useState<"report" | "aggregate" | "logs">("report");
   const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -168,6 +175,30 @@ export default function SessionDetailPage() {
   const [interjectNotice, setInterjectNotice] = useState<string | null>(null);
 
   const [actionError, setActionError] = useState<string | null>(null);
+
+  function handleRetestWithFix(fix: RecommendedFix) {
+    const nextPrice = fix.new_price?.trim() || campaign?.price || meta.price || "";
+    const nextMessage = fix.new_message?.trim() || campaign?.message || "";
+    const prefillPayload = {
+      fixTitle: fix.title,
+      product_name: campaign?.product_name || meta.product_name || "",
+      description: campaign?.description || "",
+      price: nextPrice,
+      message: nextMessage,
+      rounds: session?.rounds ?? 3,
+      persona_ids: campaign?.persona_ids ?? [],
+    };
+    try {
+      sessionStorage.setItem("mockaudience_fix_prefill", JSON.stringify(prefillPayload));
+    } catch {
+      // Ignore storage errors and rely on query params
+    }
+    const search = new URLSearchParams();
+    if (fix.new_price?.trim()) search.set("fix_price", fix.new_price.trim());
+    if (fix.new_message?.trim()) search.set("fix_message", fix.new_message.trim());
+    const qs = search.toString();
+    router.push(qs ? `/campaigns/new?${qs}` : "/campaigns/new");
+  }
 
   useEffect(() => {
     return () => {
@@ -547,7 +578,7 @@ export default function SessionDetailPage() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 print:hidden">
                 {session.status === "running" && (
                   <button
                     type="button"
@@ -640,7 +671,7 @@ export default function SessionDetailPage() {
               {canInterject && (
                 <form
                   onSubmit={handleInterject}
-                  className="space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/50 p-3.5 dark:border-indigo-500/20 dark:bg-indigo-950/30"
+                  className="space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/50 p-3.5 print:hidden dark:border-indigo-500/20 dark:bg-indigo-950/30"
                 >
                   <label
                     htmlFor="interject-input"
@@ -721,7 +752,7 @@ export default function SessionDetailPage() {
 
                                 <div className="min-w-0 flex-1">
                                   <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <div className="flex flex-wrap items-center gap-2">
+                                    <div className="flex flex-wrap items-center gap-2 print:hidden">
                                       <span className="text-sm font-semibold text-slate-900 dark:text-white">
                                         {msg.persona_name}
                                       </span>
@@ -767,7 +798,7 @@ export default function SessionDetailPage() {
             {/* CỘT PHẢI (45%): Tabs Báo cáo tổng hợp & Chi tiết phiên & Token */}
             <aside className="overflow-hidden rounded-2xl border border-indigo-100 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
               {/* Thanh Tabs ngang */}
-              <div className="flex border-b border-indigo-100 bg-indigo-50/40 px-4 pt-2 dark:border-slate-800 dark:bg-slate-800/50">
+              <div className="flex border-b border-indigo-100 bg-indigo-50/40 px-4 pt-2 print:hidden dark:border-slate-800 dark:bg-slate-800/50">
                 <button
                   type="button"
                   onClick={() => setActiveTab("report")}
@@ -780,6 +811,20 @@ export default function SessionDetailPage() {
                   <FileBarChart2 className="h-3.5 w-3.5" />
                   <span>Báo cáo tổng hợp</span>
                 </button>
+                {campaign && campaign.persona_ids.length >= 6 && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("aggregate")}
+                    className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-semibold transition ${
+                      activeTab === "aggregate"
+                        ? "border-indigo-600 text-indigo-700 dark:border-indigo-400 dark:text-indigo-300"
+                        : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                    }`}
+                  >
+                    <Layers className="h-3.5 w-3.5" />
+                    <span>Tổng hợp đa nhóm</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setActiveTab("logs")}
@@ -844,8 +889,34 @@ export default function SessionDetailPage() {
                     )}
 
                     {/* Nội dung Báo cáo tổng hợp */}
-                    {report && (
+                    {report && (() => {
+                      const buyCount = report.decision_breakdown.buy;
+                      const considerCount = report.decision_breakdown.consider;
+                      const notBuyCount = report.decision_breakdown.not_buy;
+                      const totalDecisions = buyCount + considerCount + notBuyCount;
+                      const denom = totalDecisions > 0 ? totalDecisions : 1;
+                      const buyPct = Math.round((buyCount / denom) * 1000) / 10;
+                      const considerPct = Math.round((considerCount / denom) * 1000) / 10;
+                      const notBuyPct = Math.round((notBuyCount / denom) * 1000) / 10;
+                      const recommendedFixes = report.recommended_fixes ?? [];
+
+                      return (
                       <div className="space-y-5">
+                        {/* Tiêu đề & Nút Xuất báo cáo PDF */}
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            Tổng quan kết quả
+                          </h3>
+                          <button
+                            type="button"
+                            onClick={() => window.print()}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-indigo-700 shadow-2xs transition hover:bg-indigo-50 print:hidden dark:border-slate-700 dark:bg-slate-800 dark:text-indigo-300 dark:hover:bg-slate-700"
+                          >
+                            <Printer className="h-3.5 w-3.5" />
+                            <span>Xuất báo cáo PDF</span>
+                          </button>
+                        </div>
+
                         {/* 3 thẻ KPI nhỏ ngang hàng */}
                         <div className="grid grid-cols-3 gap-2.5">
                           <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
@@ -860,8 +931,7 @@ export default function SessionDetailPage() {
                           <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
                             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Phân bổ</div>
                             <div className="mt-1 text-sm font-bold text-slate-900 dark:text-white">
-                              {report.decision_breakdown.buy} / {report.decision_breakdown.consider} /{" "}
-                              {report.decision_breakdown.not_buy}
+                              {buyCount} / {considerCount} / {notBuyCount}
                             </div>
                             <div className="mt-0.5 text-[10px] text-slate-400">Mua / Cân nhắc / Không</div>
                           </div>
@@ -878,6 +948,77 @@ export default function SessionDetailPage() {
                               >
                                 {SENTIMENT_BADGE[report.overall_sentiment].label}
                               </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Biểu đồ tỷ lệ Mua / Cân nhắc / Không mua */}
+                        <div className="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/35 p-3.5 dark:border-slate-700 dark:bg-slate-800/45">
+                          <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
+                            <span>Biểu đồ quyết định mua ({totalDecisions} phiếu)</span>
+                          </div>
+
+                          {/* Thanh tỷ lệ gộp */}
+                          <div className="flex h-3 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                            {buyPct > 0 && (
+                              <div
+                                className="h-full bg-emerald-500 transition-all duration-300"
+                                style={{ width: `${buyPct}%` }}
+                                title={`Mua: ${buyPct}%`}
+                              />
+                            )}
+                            {considerPct > 0 && (
+                              <div
+                                className="h-full bg-amber-400 transition-all duration-300"
+                                style={{ width: `${considerPct}%` }}
+                                title={`Cân nhắc: ${considerPct}%`}
+                              />
+                            )}
+                            {notBuyPct > 0 && (
+                              <div
+                                className="h-full bg-rose-500 transition-all duration-300"
+                                style={{ width: `${notBuyPct}%` }}
+                                title={`Không mua: ${notBuyPct}%`}
+                              />
+                            )}
+                          </div>
+
+                          {/* 3 thanh chi tiết */}
+                          <div className="space-y-2 text-[11px]">
+                            <div className="space-y-1">
+                              <div className="flex justify-between font-medium text-emerald-700 dark:text-emerald-300">
+                                <span>Mua</span>
+                                <span>
+                                  {buyCount} ({buyPct}%)
+                                </span>
+                              </div>
+                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-emerald-100 dark:bg-slate-700">
+                                <div className="h-full rounded-full bg-emerald-500" style={{ width: `${buyPct}%` }} />
+                              </div>
+                            </div>
+
+                            <div className="space-y-1">
+                              <div className="flex justify-between font-medium text-amber-700 dark:text-amber-300">
+                                <span>Cân nhắc</span>
+                                <span>
+                                  {considerCount} ({considerPct}%)
+                                </span>
+                              </div>
+                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-amber-100 dark:bg-slate-700">
+                                <div className="h-full rounded-full bg-amber-400" style={{ width: `${considerPct}%` }} />
+                              </div>
+                            </div>
+
+                            <div className="space-y-1">
+                              <div className="flex justify-between font-medium text-rose-700 dark:text-rose-300">
+                                <span>Không mua</span>
+                                <span>
+                                  {notBuyCount} ({notBuyPct}%)
+                                </span>
+                              </div>
+                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-rose-100 dark:bg-slate-700">
+                                <div className="h-full rounded-full bg-rose-500" style={{ width: `${notBuyPct}%` }} />
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -957,8 +1098,63 @@ export default function SessionDetailPage() {
                             </ul>
                           )}
                         </div>
+
+                        {/* Gợi ý từ AI (Actionable Fix-It) */}
+                        <div className="space-y-2.5">
+                          <div className="flex items-center gap-1.5">
+                            <Sparkles className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                              Gợi ý từ AI — Actionable Fix-It ({recommendedFixes.length})
+                            </h3>
+                          </div>
+                          {recommendedFixes.length === 0 ? (
+                            <p className="text-xs text-slate-400">Chưa có gợi ý điều chỉnh cho phiên này.</p>
+                          ) : (
+                            <ul className="space-y-3">
+                              {recommendedFixes.map((fix, idx) => (
+                                <li
+                                  key={idx}
+                                  className="space-y-2 rounded-xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/70 to-violet-50/40 p-3.5 dark:border-indigo-500/30 dark:from-indigo-950/35 dark:to-slate-900"
+                                >
+                                  <div className="text-xs font-bold text-slate-900 dark:text-white">{fix.title}</div>
+
+                                  {(fix.new_price || fix.new_message) && (
+                                    <div className="flex flex-wrap gap-1.5 text-[11px]">
+                                      {fix.new_price && (
+                                        <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-950/50 dark:text-emerald-300">
+                                          Giá mới: {fix.new_price}
+                                        </span>
+                                      )}
+                                      {fix.new_message && (
+                                        <span className="rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 font-medium text-violet-700 dark:border-violet-500/30 dark:bg-violet-950/50 dark:text-violet-300">
+                                          Thông điệp mới: &ldquo;{fix.new_message}&rdquo;
+                                        </span>
+                                      )}
+                                    </div>
+                                  )}
+
+                                  <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                                    {fix.reason}
+                                  </p>
+
+                                  <div className="pt-1 print:hidden">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRetestWithFix(fix)}
+                                      className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-3 py-1.5 text-[11px] font-semibold text-white shadow-2xs transition hover:from-indigo-500 hover:to-violet-500"
+                                    >
+                                      <span>Test lại với gợi ý này</span>
+                                      <ArrowRight className="h-3.5 w-3.5" />
+                                    </button>
+                                  </div>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
                       </div>
-                    )}
+                      );
+                    })()}
 
                     {!report && !isLoadingReport && session.status !== "running" && session.status !== "stopped_budget" && (
                       <div className="rounded-xl border border-dashed border-indigo-200 bg-indigo-50/40 p-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400">
@@ -966,6 +1162,8 @@ export default function SessionDetailPage() {
                       </div>
                     )}
                   </div>
+                ) : activeTab === "aggregate" && campaign ? (
+                  <AggregateReportPanel campaignId={campaign.id} personaCount={campaign.persona_ids.length} />
                 ) : (
                   /* Tab 2: Chi tiết phiên & Token */
                   <div className="space-y-4">

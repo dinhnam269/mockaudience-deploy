@@ -65,6 +65,46 @@ export default function NewCampaignPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [errorField, setErrorField] = useState<"description" | "message" | "document" | null>(null);
+  const [fixPrefillNotice, setFixPrefillNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("mockaudience_fix_prefill");
+      if (raw) {
+        sessionStorage.removeItem("mockaudience_fix_prefill");
+        const parsed = JSON.parse(raw) as {
+          fixTitle?: string;
+          product_name?: string;
+          description?: string;
+          price?: string;
+          message?: string;
+          rounds?: number;
+          persona_ids?: Array<number | string>;
+        };
+        if (parsed.product_name) setProductName(parsed.product_name);
+        if (parsed.description) setDescription(parsed.description);
+        if (parsed.price) setPrice(parsed.price);
+        if (parsed.message) setMessage(parsed.message);
+        if (typeof parsed.rounds === "number" && parsed.rounds >= 1 && parsed.rounds <= 5) {
+          setRounds(parsed.rounds);
+        }
+        if (Array.isArray(parsed.persona_ids) && parsed.persona_ids.length > 0) {
+          setSelectedIds(parsed.persona_ids);
+        }
+        if (parsed.fixTitle) {
+          setFixPrefillNotice(`Đã điền sẵn gợi ý từ Actionable Fix-It: "${parsed.fixTitle}"`);
+        }
+      }
+    } catch {
+      // Ignore invalid prefill storage
+    }
+
+    const search = new URLSearchParams(window.location.search);
+    const fixPrice = search.get("fix_price");
+    const fixMessage = search.get("fix_message");
+    if (fixPrice) setPrice(fixPrice);
+    if (fixMessage) setMessage(fixMessage);
+  }, []);
 
   useEffect(() => {
     async function load() {
@@ -249,6 +289,20 @@ export default function NewCampaignPage() {
             phí.
           </p>
         </div>
+
+        {fixPrefillNotice && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50/80 px-4 py-2.5 text-xs font-medium text-indigo-800 dark:border-indigo-500/30 dark:bg-indigo-950/40 dark:text-indigo-200">
+            <span>{fixPrefillNotice}</span>
+            <button
+              type="button"
+              onClick={() => setFixPrefillNotice(null)}
+              className="rounded p-0.5 text-indigo-500 hover:bg-indigo-100 dark:hover:bg-indigo-900"
+              aria-label="Đóng thông báo"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[3fr_2fr]">
           {/* CỘT TRÁI (60%): Thông tin sản phẩm */}
