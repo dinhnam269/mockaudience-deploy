@@ -16,9 +16,14 @@ from src.services.session_reports import (
 router = APIRouter(prefix="/sessions", tags=["Sessions"])
 
 
-@router.get("/{id}/messages", response_model=SessionMessagesRead, responses=ERRORS)
+@router.get(
+    "/{id}/messages",
+    summary="Lấy lịch sử hội thoại và tiến độ token (polling)",
+    response_model=SessionMessagesRead,
+    responses=ERRORS,
+)
 def messages(id: SessionId, actor: Actor) -> SessionMessagesRead:
-    """Status, usage và messages phải phản ánh cùng một thời điểm khi FE polling."""
+    """Trả ảnh chụp đồng bộ gồm trạng thái phiên, token đã dùng và danh sách tin nhắn theo thứ tự vòng thảo luận."""
     with api_transaction(actor) as conn:
         session = require_session(conn, id, actor)
         return SessionMessagesRead(
@@ -31,11 +36,12 @@ def messages(id: SessionId, actor: Actor) -> SessionMessagesRead:
 
 @router.get(
     "/{id}/report",
+    summary="Lấy hoặc tạo báo cáo phân tích có trích dẫn",
     response_model=ReportRead,
     responses={**ERRORS, 409: CONFLICT, 502: {"description": "Insight Extractor chưa tạo được báo cáo"}},
 )
 def report(id: SessionId, actor: Actor) -> ReportRead:
-    """Dùng lại report đã lưu; tạo từ transcript thật nếu phiên kết thúc và chưa có report."""
+    """Trả báo cáo đã lưu của phiên kết thúc (tỷ lệ mua, điểm khen/chê kèm citation, gợi ý Fix-It), hoặc tự trích xuất nếu chưa có."""
     with api_transaction(actor) as conn:
         session = require_session(conn, id, actor)
         if session.status in ("created", "running"):

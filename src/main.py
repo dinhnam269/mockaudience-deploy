@@ -9,6 +9,7 @@ from sqlalchemy import text
 from src.api import session_control
 from src.api.admin import router as admin_router
 from src.api.auth import router as auth_router
+from src.api.batch import router as batch_router
 from src.api.routes import router
 from src.api.session_results import router as session_results_router
 from src.config import get_settings
@@ -66,14 +67,16 @@ app.add_middleware(
 app.state.run_session = run_session
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(admin_router, prefix="/api/v1")
+# Đăng ký batch_router trước router để GET /sessions/compare không bị GET /sessions/{id} nuốt mất.
+app.include_router(batch_router, prefix="/api/v1")
 app.include_router(router, prefix="/api/v1")
 app.include_router(session_control.router, prefix="/api/v1")
 app.include_router(session_results_router, prefix="/api/v1")
 
 
-@app.get("/health")
+@app.get("/health", tags=["System"], summary="Kiểm tra sức khỏe dịch vụ và kết nối Database")
 async def health():
-    """Health check kèm trạng thái kết nối Database."""
+    """Kiểm tra Backend đang hoạt động và xác minh kết nối Database bằng truy vấn SELECT 1."""
     if not _check_db_connection():
         return JSONResponse(
             status_code=503,
@@ -82,9 +85,9 @@ async def health():
     return {"status": "ok", "env": settings.app_env, "database": "ok"}
 
 
-@app.get("/ready")
+@app.get("/ready", tags=["System"], summary="Kiểm tra mức độ sẵn sàng phục vụ (Readiness Probe)")
 async def ready():
-    """Readiness probe kiểm tra PostgreSQL sẵn sàng phục vụ."""
+    """Kiểm tra PostgreSQL đã sẵn sàng nhận request từ người dùng (dùng cho Docker/Render probe)."""
     if not _check_db_connection():
         return JSONResponse(
             status_code=503,

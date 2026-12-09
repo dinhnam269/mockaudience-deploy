@@ -131,9 +131,9 @@ class UserRead(UserBase):
 class RegisterRequest(BaseModel):
     """Payload đăng ký tài khoản Marketer mới."""
 
-    full_name: str = Field(..., min_length=2, max_length=100)
-    email: str = Field(..., min_length=5, max_length=254)
-    password: str = Field(..., min_length=6, max_length=128)
+    full_name: str = Field(..., min_length=2, max_length=100, description="Họ và tên người dùng (từ 2 đến 100 ký tự).")
+    email: str = Field(..., min_length=5, max_length=254, description="Địa chỉ email đăng ký hợp lệ và chưa tồn tại.")
+    password: str = Field(..., min_length=6, max_length=128, description="Mật khẩu đăng nhập (từ 6 đến 128 ký tự).")
 
     @field_validator("full_name")
     @classmethod
@@ -155,8 +155,13 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     """Payload đăng nhập bằng email và mật khẩu."""
 
-    email: str = Field(..., min_length=3, max_length=254)
-    password: str = Field(..., min_length=1, max_length=128)
+    email: str = Field(
+        ...,
+        min_length=3,
+        max_length=254,
+        description="Email tài khoản đã đăng ký (VD demo: marketer@example.test hoặc admin@example.test).",
+    )
+    password: str = Field(..., min_length=1, max_length=128, description="Mật khẩu tài khoản (VD demo: demo1234).")
 
     @field_validator("email")
     @classmethod
@@ -178,8 +183,9 @@ class AuthResponse(BaseModel):
 class InputSafetyError(BaseModel):
     """Body chung cho lỗi Guardrails ở form Persona và Campaign."""
 
+    # Cho phép báo lỗi chính xác ở trường competitor_info nếu chứa Prompt Injection.
     detail: str
-    field: Literal["description", "message", "document"]
+    field: Literal["description", "message", "document", "competitor_info"]
 
 
 # --- Persona ---
@@ -188,31 +194,41 @@ class InputSafetyError(BaseModel):
 class PersonaGenerateRequest(BaseModel):
     """Request payload for AI persona generation."""
 
-    description: str = Field(..., min_length=5)
+    description: str = Field(
+        ...,
+        min_length=5,
+        description="Mô tả ngắn về khách hàng mục tiêu để AI sinh hồ sơ Persona (tối thiểu 5 ký tự, qua lọc Guardrails).",
+    )
 
 
 class PersonaBase(BaseModel):
     """Core persona attributes compatible with nvidia/Nemotron-Personas-Vietnam."""
 
-    source_uuid: str | None = None
-    name: str
-    sex: SexType
-    age: int = Field(..., ge=10, le=100)
-    occupation: str
-    zone: ZoneType
-    region: str
-    background: str
-    income_level: str
-    pain_points: list[str] = Field(..., min_length=2)
-    buying_triggers: list[str]
-    speaking_style: str
-    system_prompt: str
+    source_uuid: str | None = Field(
+        default=None, description="UUID gốc nếu nhập từ dataset Nemotron (tùy chọn, để trống với Persona tự tạo)."
+    )
+    name: str = Field(..., description="Họ tên hoặc bí danh của khách hàng ảo.")
+    sex: SexType = Field(..., description="Giới tính: 'Nam' hoặc 'Nữ'.")
+    age: int = Field(..., ge=10, le=100, description="Độ tuổi của Persona (từ 10 đến 100).")
+    occupation: str = Field(..., description="Nghề nghiệp hiện tại.")
+    zone: ZoneType = Field(..., description="Khu vực sinh sống: 'Đô Thị' hoặc 'Nông Thôn'.")
+    region: str = Field(..., description="Vùng miền (VD: 'Miền Bắc', 'Miền Trung', 'Miền Nam').")
+    background: str = Field(..., description="Bối cảnh sống, thói quen tiêu dùng và gia đình.")
+    income_level: str = Field(..., description="Mức thu nhập / khả năng chi tiêu.")
+    pain_points: list[str] = Field(
+        ..., min_length=2, description="Danh sách ít nhất 2 điểm đau hoặc rào cản mua hàng."
+    )
+    buying_triggers: list[str] = Field(..., description="Các yếu tố kích thích quyết định mua hàng.")
+    speaking_style: str = Field(..., description="Phong cách nói chuyện đặc trưng khi thảo luận.")
+    system_prompt: str = Field(..., description="Chỉ dẫn nhập vai (System Prompt) dùng cho agent Persona.")
 
 
 class PersonaCreate(PersonaBase):
     """Payload for creating or saving a persona."""
 
-    status: PersonaStatus = "draft"
+    status: PersonaStatus = Field(
+        default="draft", description="Trạng thái xuất bản: 'draft' (nháp chờ duyệt) hoặc 'published' (công khai)."
+    )
 
 
 class PersonaRead(PersonaCreate):
@@ -229,9 +245,9 @@ class PersonaRead(PersonaCreate):
 class CompetitorInfo(BaseModel):
     """Thông tin đối thủ cạnh tranh để Persona so sánh trực tiếp."""
 
-    name: str = Field(..., min_length=1)
-    price: str | None = None
-    highlights: str | None = None
+    name: str = Field(..., min_length=1, description="Tên sản phẩm hoặc thương hiệu đối thủ cạnh tranh (bắt buộc).")
+    price: str | None = Field(default=None, description="Mức giá tham khảo của đối thủ (tùy chọn, VD: '350.000đ').")
+    highlights: str | None = Field(default=None, description="Điểm mạnh / đặc trưng nổi bật của đối thủ (tùy chọn).")
 
 
 class CampaignCreate(BaseModel):
@@ -254,6 +270,8 @@ class CampaignRead(CampaignCreate):
 
     id: int | str
     user_id: int | str
+    # Chiến dịch đã kích hoạt run-batch có thể chứa từ 6 đến 15 Persona để FE mở tab Đa nhóm.
+    persona_ids: list[int | str] = Field(..., min_length=3, max_length=15)
     deleted_at: datetime | None = None
 
 
@@ -273,8 +291,12 @@ SessionInteger = Annotated[int, BeforeValidator(_integer_value)]
 class SessionEstimateRequest(BaseModel):
     """Request payload for estimating focus-group session cost."""
 
-    campaign_id: SessionInteger = Field(ge=1, le=2_147_483_647)
-    rounds: SessionInteger = Field(default=3, ge=1, le=5)
+    campaign_id: SessionInteger = Field(
+        ge=1, le=2_147_483_647, description="ID của chiến dịch cần ước tính ngân sách (số nguyên dương >= 1)."
+    )
+    rounds: SessionInteger = Field(
+        default=3, ge=1, le=5, description="Số vòng thảo luận muốn chạy (từ 1 đến 5, mặc định 3 vòng)."
+    )
 
 
 class SessionRead(BaseModel):
@@ -291,12 +313,20 @@ class SessionRead(BaseModel):
     token_used: int = 0
     status: SessionStatus = "created"
     pending_interject: str | None = None
+    # Nhóm Persona riêng (3–5 người) và mã đợt chạy song song nếu thuộc Multi-Session Batch.
+    persona_ids: list[int | str] | None = None
+    batch_id: str | None = None
 
 
 class InterjectRequest(BaseModel):
     """Câu hỏi điều phối viên chen vào giữa phiên thảo luận (US-07)."""
 
-    question: str = Field(..., min_length=3, max_length=500)
+    question: str = Field(
+        ...,
+        min_length=3,
+        max_length=500,
+        description="Nội dung câu hỏi điều phối viên chen vào vòng kế tiếp (3–500 ký tự, qua lọc Guardrails).",
+    )
 
     @field_validator("question")
     @classmethod
@@ -310,13 +340,22 @@ class InterjectRequest(BaseModel):
 class ResumeSessionRequest(BaseModel):
     """Tùy chọn tăng ngân sách khi tiếp tục một phiên bị gián đoạn."""
 
-    max_tokens: int | None = Field(default=None, ge=1)
+    max_tokens: int | None = Field(
+        default=None,
+        ge=1,
+        description="Trần token tối đa mới (phải lớn hơn số token đã dùng nếu phiên dừng do hết ngân sách; có thể bỏ trống).",
+    )
 
 
 class UserQuotaUpdate(BaseModel):
     """Payload Admin cập nhật hạn mức token_quota cho user."""
 
-    token_quota: int = Field(..., ge=0, le=100_000_000)
+    token_quota: int = Field(
+        ...,
+        ge=0,
+        le=100_000_000,
+        description="Hạn mức token mới cấp cho người dùng (số nguyên từ 0 đến 100.000.000).",
+    )
 
 
 class AdminMetricsRead(BaseModel):
@@ -420,3 +459,90 @@ class ReportRead(ReportExtracted):
     session_id: int | str
     purchase_intent_rate: float = Field(..., ge=0.0, le=100.0)
     decision_breakdown: DecisionBreakdown
+
+
+# --- Multi-Session Batch (BE-10) & A/B Session Comparison (BE-11) ---
+
+
+class BatchRunRequest(BaseModel):
+    """Payload kích hoạt chạy đa nhóm song song (6–15 Persona chia thành 2–3 nhóm 3–5 người)."""
+
+    persona_ids: list[SessionInteger] | None = Field(
+        default=None,
+        min_length=6,
+        max_length=15,
+        description="Danh sách 6–15 Persona ID không trùng lặp. Có thể bỏ trống nếu Campaign đã có sẵn 6–15 Persona.",
+    )
+    rounds: SessionInteger = Field(
+        default=3, ge=1, le=5, description="Số vòng thảo luận cho mỗi nhóm con (từ 1 đến 5, mặc định 3 vòng)."
+    )
+    max_tokens_per_session: SessionInteger | None = Field(
+        default=None,
+        ge=1000,
+        le=100_000_000,
+        description="Trần token tối đa tùy chọn cho từng phiên con (>= 1.000; bỏ trống để tự tính theo công thức chuẩn).",
+    )
+
+
+class BatchGroupRead(BaseModel):
+    """Thông tin một nhóm con được tách tự động trong đợt chạy Multi-Session."""
+
+    group_index: int
+    session_id: int | str
+    persona_ids: list[int | str]
+
+
+class BatchRunRead(BaseModel):
+    """Phản hồi khi khởi chạy thành công các phiên thảo luận song song của một Campaign."""
+
+    campaign_id: int | str
+    batch_id: str
+    total_groups: int
+    total_personas: int
+    groups: list[BatchGroupRead]
+    sessions: list[SessionRead]
+
+
+class AggregateReportRead(BaseModel):
+    """Báo cáo tổng hợp đa nhóm của một Campaign (tương thích trực tiếp với AggregateReportPanel FE-10)."""
+
+    campaign_id: int | str
+    batch_id: str | None = None
+    session_ids: list[int | str] = Field(default_factory=list)
+    total_groups: int
+    total_sessions: int
+    total_personas: int
+    purchase_intent_rate: float = Field(..., ge=0.0, le=100.0)
+    average_purchase_intent_rate: float = Field(..., ge=0.0, le=100.0)
+    decision_breakdown: DecisionBreakdown
+    top_pros: list[ReportPoint] = Field(default_factory=list)
+    top_cons: list[ReportPoint] = Field(default_factory=list)
+
+
+class CompareSessionSnapshot(BaseModel):
+    """Ảnh chụp số liệu và kết luận của 1 phiên trong bảng so sánh A/B (US-08)."""
+
+    session_id: int | str
+    campaign_id: int | str
+    product_name: str
+    price: str
+    message: str
+    purchase_intent_rate: float = Field(..., ge=0.0, le=100.0)
+    overall_sentiment: SentimentType
+    decision_breakdown: DecisionBreakdown
+    pros: list[ReportPoint] = Field(default_factory=list)
+    cons: list[ReportPoint] = Field(default_factory=list)
+
+
+class SessionCompareRead(BaseModel):
+    """Kết quả đối chiếu cạnh nhau giữa Phiên A và Phiên B (tương thích /compare FE-10)."""
+
+    session_a: CompareSessionSnapshot
+    session_b: CompareSessionSnapshot
+    purchase_intent_delta: float
+    winner: Literal["a", "b", "tie"]
+    conclusion: str
+    unique_pros_a: list[str] = Field(default_factory=list)
+    unique_cons_a: list[str] = Field(default_factory=list)
+    unique_pros_b: list[str] = Field(default_factory=list)
+    unique_cons_b: list[str] = Field(default_factory=list)

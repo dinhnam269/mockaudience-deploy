@@ -15,7 +15,7 @@ from src.services import auth_service, session_store
 from src.services.session_store import Viewer
 
 router = APIRouter(prefix="/sessions", tags=["Sessions"])
-SessionId = Annotated[int, Path(ge=1, le=2_147_483_647)]
+SessionId = Annotated[int, Path(ge=1, le=2_147_483_647, description="Session ID cần thao tác (số nguyên dương >= 1).")]
 ERRORS = {
     401: {"description": "Token không hợp lệ hoặc đã hết hạn"},
     403: {"description": "Sai vai trò"},
@@ -26,9 +26,29 @@ CONFLICT = {"description": "Trạng thái phiên chưa phù hợp"}
 
 
 def viewer(
-    user_id: Annotated[int, Header(alias="X-User-Id", ge=1, le=2_147_483_647)] = 1,
-    role: Annotated[UserRole, Header(alias="X-User-Role")] = "marketer",
-    authorization: Annotated[str | None, Header(alias="Authorization")] = None,
+    user_id: Annotated[
+        int,
+        Header(
+            alias="X-User-Id",
+            ge=1,
+            le=2_147_483_647,
+            description="ID người dùng (>= 1, mặc định 1), dùng khi không gửi kèm Authorization Bearer token.",
+        ),
+    ] = 1,
+    role: Annotated[
+        UserRole,
+        Header(
+            alias="X-User-Role",
+            description="Vai trò người dùng ('marketer' hoặc 'admin', mặc định 'marketer'), dùng khi không gửi JWT.",
+        ),
+    ] = "marketer",
+    authorization: Annotated[
+        str | None,
+        Header(
+            alias="Authorization",
+            description="JWT Bearer token theo định dạng 'Bearer <access_token>' (tùy chọn; ưu tiên dùng nếu có).",
+        ),
+    ] = None,
 ) -> Viewer:
     """Ưu tiên Bearer token khi có; fallback về X-User-Id/X-User-Role cho Swagger và test cũ."""
     if authorization is not None and authorization.strip():
@@ -67,9 +87,14 @@ def require_session(conn: Connection, session_id: int, actor: Viewer) -> Session
     return session
 
 
-@router.post("/estimate", response_model=SessionRead, responses=ERRORS)
+@router.post(
+    "/estimate",
+    summary="Ước tính token & chi phí và tạo phiên mới",
+    response_model=SessionRead,
+    responses=ERRORS,
+)
 def estimate(request: SessionEstimateRequest, actor: Actor) -> SessionRead:
-    """Tạo phiên ở trạng thái created với số vòng mặc định là 3."""
+    """Tính ước lượng token & chi phí tối đa theo số Persona của Campaign và tạo phiên ở trạng thái 'created'."""
     with api_transaction(actor) as conn:
         session = session_store.estimate_session(conn, request, actor)
         if session is None:
@@ -77,9 +102,14 @@ def estimate(request: SessionEstimateRequest, actor: Actor) -> SessionRead:
         return session
 
 
-@router.get("/{id}", response_model=SessionRead, responses=ERRORS)
+@router.get(
+    "/{id}",
+    summary="Xem chi tiết trạng thái và ngân sách phiên",
+    response_model=SessionRead,
+    responses=ERRORS,
+)
 def get_session_detail(id: SessionId, actor: Actor) -> SessionRead:
-    """Đọc thông tin phiên để hiển thị bước xác nhận ngân sách và chi tiết phiên."""
+    """Đọc trạng thái, ngân sách ước tính, lượng token đã tiêu thụ và câu hỏi chen ngang đang chờ của một phiên."""
     with api_transaction(actor) as conn:
         return require_session(conn, id, actor)
 
@@ -87,16 +117,28 @@ def get_session_detail(id: SessionId, actor: Actor) -> SessionRead:
 class ConfirmBudgetRequest(BaseModel):
     """Optional payload cho phép Marketer điều chỉnh trần token tối đa."""
 
-    max_tokens: int | None = Field(default=None, ge=1)
+    max_tokens: int | None = Field(
+        default=None,
+        ge=1,
+        description="Trần token tối đa tùy chỉnh (số nguyên >= 1; bỏ trống để giữ mức ước tính ban đầu).",
+    )
 
 
-@router.post("/{id}/confirm-budget", response_model=SessionRead, responses={**ERRORS, 409: CONFLICT})
+@router.post(
+    "/{id}/confirm-budget",
+    summary="Xác nhận ngân sách trước khi chạy phiên",
+    response_model=SessionRead,
+    responses={**ERRORS, 409: CONFLICT},
+)
 def confirm_budget(
     id: SessionId,
     actor: Actor,
-    request: Annotated[ConfirmBudgetRequest | None, Body()] = None,
+    request: Annotated[
+        ConfirmBudgetRequest | None,
+        Body(description="Tùy chọn điều chỉnh trần max_tokens trước khi xác nhận (có thể bỏ trống)."),
+    ] = None,
 ) -> SessionRead:
-    """Cho phép gửi lại xác nhận khi người dùng vẫn đang ở bước duyệt."""
+    """Đánh dấu budget_confirmed = true cho phiên đang ở trạng thái 'created' (bắt buộc trước khi gọi /start)."""
     with api_transaction(actor) as conn:
         session = require_session(conn, id, actor)
         if session.status != "created":
@@ -109,12 +151,13 @@ def confirm_budget(
 
 @router.post(
     "/{id}/start",
+    summary="Bắt đầu chạy phiên thảo luận Focus Group",
     response_model=SessionRead,
     status_code=202,
     responses={**ERRORS, 400: {"description": "Chưa xác nhận ngân sách"}, 409: CONFLICT},
 )
 def start(id: SessionId, actor: Actor, request: Request, tasks: BackgroundTasks) -> SessionRead:
-    """Nhận quyền chạy đúng một lần và gửi worker sau khi transaction đã commit."""
+    """Kích hoạt worker chạy phiên ở chế độ nền (bắt buộc budget_confirmed = true và status = 'created')."""
     with api_transaction(actor) as conn:
         session = require_session(conn, id, actor)
         if not session.budget_confirmed:
