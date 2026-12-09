@@ -8,7 +8,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { ThemeToggleButton } from "@/components/ThemeProvider";
 
 const INPUT_CLASS =
-  "w-full rounded-lg border border-indigo-200/80 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400";
+  "w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0F5146] focus:outline-none focus:ring-2 focus:ring-[#0F5146]/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:border-slate-700 dark:text-slate-300";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -64,9 +64,9 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f8f7ff] text-slate-900 dark:bg-[#090d1a] dark:text-slate-100">
+    <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-slate-900 dark:bg-[#0E1116] dark:text-slate-100">
       <header className="flex items-center justify-between px-4 py-4 sm:px-6">
-        <Link href="/" className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+        <Link href="/" className="text-xs font-semibold text-[#0F5146] hover:underline dark:border-slate-700 dark:text-slate-300">
           ← Trang giới thiệu
         </Link>
         <ThemeToggleButton />
@@ -76,7 +76,7 @@ export default function RegisterPage() {
         <div className="w-full max-w-md space-y-6">
           {/* Brand */}
           <div className="flex flex-col items-center text-center">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/25">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0F5146] text-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
               <Sparkles className="h-5 w-5" />
             </span>
             <h1 className="mt-3 text-xl font-bold tracking-tight text-slate-900 dark:text-white">
@@ -88,7 +88,7 @@ export default function RegisterPage() {
           </div>
 
           {/* Form Card */}
-          <section className="space-y-5 rounded-2xl border border-indigo-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <section className="space-y-5 rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#141820]">
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label
@@ -144,7 +144,7 @@ export default function RegisterPage() {
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-[#0F5146] dark:border-slate-700 dark:text-slate-300"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -172,7 +172,7 @@ export default function RegisterPage() {
                     type="button"
                     onClick={() => setShowConfirm((prev) => !prev)}
                     aria-label={showConfirm ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-[#0F5146] dark:border-slate-700 dark:text-slate-300"
                   >
                     {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -192,16 +192,16 @@ export default function RegisterPage() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:from-indigo-500 hover:to-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F5146] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:bg-[#0B3D35] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
                 <span>{isSubmitting ? "Đang tạo tài khoản..." : "Đăng ký tài khoản"}</span>
               </button>
             </form>
 
-            <div className="border-t border-indigo-100/80 pt-4 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+            <div className="border-t border-[#E5E7EB] pt-4 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
               Đã có tài khoản?{" "}
-              <Link href="/login" className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+              <Link href="/login" className="font-semibold text-[#0F5146] hover:underline dark:border-slate-700 dark:text-slate-300">
                 Đăng nhập
               </Link>
             </div>

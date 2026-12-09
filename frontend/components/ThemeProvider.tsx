@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Moon, Sun } from "lucide-react";
+import { useLanguage } from "./LanguageContext";
 
 export type ThemeMode = "light" | "dark";
 
@@ -62,18 +63,23 @@ export function useTheme(): ThemeContextValue {
 
 export function ThemeToggleButton({ className = "" }: { className?: string }) {
   const { theme, toggleTheme } = useTheme();
+  const { t } = useLanguage();
   const isDark = theme === "dark";
 
   return (
     <button
       type="button"
       onClick={toggleTheme}
-      title={isDark ? "Chuyển sang giao diện Sáng" : "Chuyển sang giao diện Tối"}
-      aria-label={isDark ? "Chuyển sang giao diện Sáng" : "Chuyển sang giao diện Tối"}
-      className={`inline-flex items-center gap-1.5 rounded-lg border border-indigo-200/80 bg-white/90 px-2.5 py-1.5 text-xs font-medium text-indigo-700 shadow-2xs transition hover:border-indigo-300 hover:bg-indigo-50 dark:border-slate-700 dark:bg-slate-800/90 dark:text-indigo-300 dark:hover:border-indigo-500/60 dark:hover:bg-slate-800 ${className}`}
+      title={isDark ? t.common.lightMode : t.common.darkMode}
+      aria-label={isDark ? t.common.lightMode : t.common.darkMode}
+      className={`inline-flex items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] transition hover:border-[#D1D5DB] hover:bg-[#FAF9F6] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 ${className}`}
     >
-      {isDark ? <Sun className="h-3.5 w-3.5 text-amber-400" /> : <Moon className="h-3.5 w-3.5 text-indigo-600" />}
-      <span className="hidden sm:inline">{isDark ? "Sáng" : "Tối"}</span>
+      {isDark ? (
+        <Sun className="h-3.5 w-3.5 text-amber-500" strokeWidth={1.75} />
+      ) : (
+        <Moon className="h-3.5 w-3.5 text-[#374151]" strokeWidth={1.75} />
+      )}
+      <span className="hidden sm:inline">{isDark ? t.common.lightMode : t.common.darkMode}</span>
     </button>
   );
 }

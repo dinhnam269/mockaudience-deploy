@@ -16,6 +16,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { useLanguage } from "@/components/LanguageContext";
 import {
   ApiError,
   createPersona,
@@ -45,10 +46,13 @@ const EMPTY_PERSONA: PersonaCreate = {
 };
 
 const INPUT_CLASS =
-  "w-full rounded-lg border border-indigo-200/80 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400";
+  "w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:border-[#0F5146] focus:outline-none focus:ring-2 focus:ring-[#0F5146]/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500";
+const FIELD_CLASS = `${INPUT_CLASS} h-10`;
 
 export default function PersonasPage() {
+  const { t } = useLanguage();
   const [description, setDescription] = useState("");
+  const [selectedSampleIdx, setSelectedSampleIdx] = useState<number | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generateError, setGenerateError] = useState<string | null>(null);
 
@@ -186,33 +190,61 @@ export default function PersonasPage() {
   }
 
   return (
-    <AppShell breadcrumb="Khách hàng ảo" currentStep={1}>
+    <AppShell breadcrumb={t.personas.breadcrumb} currentStep={1}>
       <div className="space-y-6">
         <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Xây dựng Khách hàng ảo (Personas)
+          <h1 className="font-editorial text-2xl font-semibold tracking-tight text-[#111827] dark:text-white">
+            {t.personas.title}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Mô tả chân dung đối tượng mục tiêu để Meta-Agent sinh hồ sơ chi tiết, chỉnh sửa và lưu vào thư viện.
-          </p>
+          <p className="text-sm text-[#6B7280] dark:text-slate-400">{t.personas.subtitle}</p>
         </div>
 
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[11fr_9fr]">
           {/* CỘT TRÁI (55%) */}
           <div className="space-y-5">
             {/* Card Tạo nhanh bằng Meta-Agent */}
-            <section className="rounded-2xl border border-indigo-100 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-slate-800 dark:bg-[#141820]">
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Tạo nhanh bằng Meta-Agent</h2>
-                <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-950/50 dark:text-indigo-300">
+                <h2 className="text-sm font-semibold text-[#111827] dark:text-white">{t.personas.aiCardTitle}</h2>
+                <span className="rounded-md border border-[#E5E7EB] bg-[#F0F7F5] px-2 py-0.5 text-[11px] font-medium text-[#0F5146] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                   gpt-4o-mini
                 </span>
+              </div>
+
+              <div className="mb-3 flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-medium text-[#6B7280] dark:text-slate-400">
+                  {t.personas.samplesLabel}
+                </span>
+                {t.personas.samples.map((sample, idx) => {
+                  const active = selectedSampleIdx === idx;
+                  return (
+                    <button
+                      key={sample.label}
+                      type="button"
+                      onClick={() => {
+                        setDescription(sample.prompt);
+                        setSelectedSampleIdx(idx);
+                        setGenerateError(null);
+                      }}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                        active
+                          ? "bg-[#0F5146] text-white"
+                          : "border border-[#E5E7EB] bg-[#FAF9F6] text-[#374151] hover:border-[#0F5146] hover:text-[#111827] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      }`}
+                    >
+                      {sample.label}
+                    </button>
+                  );
+                })}
               </div>
 
               <textarea
                 rows={3}
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
+                onChange={(e) => {
+                  setDescription(e.target.value);
+                  setSelectedSampleIdx(null);
+                }}
                 placeholder="Ví dụ: Nữ nhân viên văn phòng 28 tuổi ở Hà Nội, thích uống trà sữa nhưng sợ béo và ngại đồ quá ngọt..."
                 className={INPUT_CLASS}
               />
@@ -232,10 +264,10 @@ export default function PersonasPage() {
                   type="button"
                   onClick={handleGenerate}
                   disabled={isGenerating}
-                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-sm font-medium text-white shadow-xs transition hover:from-indigo-500 hover:to-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#0F5146] px-4 py-2 text-sm font-medium text-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:bg-[#0B3D35] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                  <span>{isGenerating ? "Đang tạo Persona..." : "Tạo Persona bằng AI"}</span>
+                  <span>{isGenerating ? t.personas.aiGenerating : t.personas.aiBtn}</span>
                 </button>
               </div>
             </section>
@@ -243,9 +275,9 @@ export default function PersonasPage() {
             {/* Card Form chi tiết */}
             <form
               onSubmit={handleSave}
-              className="rounded-2xl border border-indigo-100 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+              className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-slate-800 dark:bg-[#141820]"
             >
-              <h2 className="mb-4 text-sm font-semibold text-slate-900 dark:text-white">Hồ sơ Persona chi tiết</h2>
+              <h2 className="mb-4 text-sm font-semibold text-[#111827] dark:text-white">{t.personas.detailCardTitle}</h2>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
@@ -255,28 +287,28 @@ export default function PersonasPage() {
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                     placeholder="Nguyễn Minh Anh"
-                    className={INPUT_CLASS}
+                    className={FIELD_CLASS}
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600">Tuổi (10-100) *</label>
+                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">Tuổi (10-100) *</label>
                     <input
                       type="number"
                       min={10}
                       max={100}
                       value={form.age}
                       onChange={(e) => setForm({ ...form, age: Number(e.target.value) || 10 })}
-                      className={INPUT_CLASS}
+                      className={FIELD_CLASS}
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600">Giới tính *</label>
+                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">Giới tính *</label>
                     <select
                       value={form.sex}
                       onChange={(e) => setForm({ ...form, sex: e.target.value as SexType })}
-                      className={INPUT_CLASS}
+                      className={FIELD_CLASS}
                     >
                       <option value="Nữ">Nữ</option>
                       <option value="Nam">Nam</option>
@@ -285,33 +317,33 @@ export default function PersonasPage() {
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-600">Nghề nghiệp *</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">Nghề nghiệp *</label>
                   <input
                     type="text"
                     value={form.occupation}
                     onChange={(e) => setForm({ ...form, occupation: e.target.value })}
                     placeholder="Nhân viên văn phòng"
-                    className={INPUT_CLASS}
+                    className={FIELD_CLASS}
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-600">Mức thu nhập *</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">Mức thu nhập *</label>
                   <input
                     type="text"
                     value={form.income_level}
                     onChange={(e) => setForm({ ...form, income_level: e.target.value })}
                     placeholder="Trung bình khá"
-                    className={INPUT_CLASS}
+                    className={FIELD_CLASS}
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-600">Khu vực *</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">Khu vực *</label>
                   <select
                     value={form.zone}
                     onChange={(e) => setForm({ ...form, zone: e.target.value as ZoneType })}
-                    className={INPUT_CLASS}
+                    className={FIELD_CLASS}
                   >
                     <option value="Đô Thị">Đô Thị</option>
                     <option value="Nông Thôn">Nông Thôn</option>
@@ -319,13 +351,13 @@ export default function PersonasPage() {
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-600">Vùng miền *</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">Vùng miền *</label>
                   <input
                     type="text"
                     value={form.region}
                     onChange={(e) => setForm({ ...form, region: e.target.value })}
                     placeholder="Đồng bằng sông Hồng"
-                    className={INPUT_CLASS}
+                    className={FIELD_CLASS}
                   />
                 </div>
               </div>
@@ -473,7 +505,7 @@ export default function PersonasPage() {
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-sm font-medium text-white shadow-xs transition hover:from-indigo-500 hover:to-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#0F5146] px-4 py-2 text-sm font-medium text-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:bg-[#0B3D35] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                   <span>{isSaving ? "Đang lưu..." : "Lưu Persona"}</span>
@@ -484,25 +516,25 @@ export default function PersonasPage() {
 
           {/* CỘT PHẢI (45%) */}
           <aside className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-100 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-slate-800 dark:bg-[#141820]">
               <div className="flex items-center gap-2">
-                <UserCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Thư viện Persona ({personas.length})
+                <UserCheck className="h-4 w-4 text-[#0F5146] dark:text-emerald-400" strokeWidth={1.75} />
+                <h2 className="text-sm font-semibold text-[#111827] dark:text-white">
+                  {t.personas.libraryTitle} ({personas.length})
                 </h2>
               </div>
               <Link
                 href="/campaigns/new"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:from-indigo-500 hover:to-violet-500"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F5146] px-3.5 py-2 text-xs font-semibold text-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:bg-[#0B3D35]"
               >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Tiếp tục: Tạo Chiến dịch</span>
+                <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <span>{t.personas.nextCampaignBtn}</span>
               </Link>
             </div>
 
             {isLoadingList && (
-              <div className="flex items-center justify-center rounded-2xl border border-indigo-100 bg-white p-10 text-sm text-slate-500 shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
-                <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" /> Đang tải danh sách Persona...
+              <div className="flex items-center justify-center rounded-2xl border border-[#E5E7EB] bg-white p-10 text-sm text-[#6B7280] shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-slate-800 dark:bg-[#141820] dark:text-slate-400">
+                <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F5146]" strokeWidth={1.75} /> {t.personas.loading}
               </div>
             )}
 
@@ -513,8 +545,8 @@ export default function PersonasPage() {
             )}
 
             {!isLoadingList && !listError && personas.length === 0 && (
-              <div className="rounded-2xl border border-dashed border-indigo-200 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
-                Chưa có Persona nào. Hãy tạo Persona đầu tiên ở cột bên trái!
+              <div className="rounded-2xl border border-dashed border-[#E5E7EB] bg-white p-8 text-center text-sm text-[#6B7280] dark:border-slate-700 dark:bg-[#141820] dark:text-slate-400">
+                {t.personas.empty}
               </div>
             )}
 
@@ -524,40 +556,40 @@ export default function PersonasPage() {
                 return (
                   <article
                     key={String(p.id)}
-                    className="rounded-2xl border border-indigo-100 bg-white p-4 shadow-xs transition hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/50"
+                    className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-[#D1D5DB] dark:border-slate-800 dark:bg-[#141820] dark:hover:border-slate-600"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <h3 className="truncate text-sm font-semibold text-slate-900 dark:text-white">{p.name}</h3>
-                        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                          {p.age} tuổi • {p.sex} •{" "}
-                          <span className="font-medium text-slate-700 dark:text-slate-200">{p.occupation}</span>
+                        <h3 className="truncate text-sm font-semibold text-[#111827] dark:text-white">{p.name}</h3>
+                        <p className="mt-0.5 text-xs text-[#6B7280] dark:text-slate-400">
+                          {p.age} {t.personas.ageUnit} • {p.sex} •{" "}
+                          <span className="font-medium text-[#374151] dark:text-slate-200">{p.occupation}</span>
                         </p>
                       </div>
                       <span
                         className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
                           isSystemSample
-                            ? "border border-indigo-200/70 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-950/50 dark:text-indigo-300"
-                            : "border border-violet-200/70 bg-violet-50 text-violet-700 dark:border-violet-500/30 dark:bg-violet-950/50 dark:text-violet-300"
+                            ? "border border-[#E5E7EB] bg-[#F0F7F5] text-[#0F5146] dark:border-slate-700 dark:bg-slate-800 dark:text-emerald-300"
+                            : "border border-[#E5E7EB] bg-[#FAF9F6] text-[#374151] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                         }`}
                       >
-                        {isSystemSample ? "Mẫu hệ thống" : "Tự tạo"}
+                        {isSystemSample ? t.personas.systemBadge : t.personas.customBadge}
                       </span>
                     </div>
 
                     <div className="mt-2 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                      <MapPin className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-[#6B7280]" />
                       <span className="truncate">
                         {p.zone} • {p.region}
                       </span>
                     </div>
 
                     {p.pain_points && p.pain_points.length > 0 && (
-                      <div className="mt-3 flex flex-wrap gap-1.5 border-t border-indigo-50 pt-2.5 dark:border-slate-800">
+                      <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[#E5E7EB] pt-2.5 dark:border-slate-800">
                         {p.pain_points.slice(0, 2).map((pt, idx) => (
                           <span
                             key={idx}
-                            className="inline-block rounded-md border border-indigo-100 bg-indigo-50/50 px-2 py-0.5 text-[11px] text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                            className="inline-block rounded-md border border-[#E5E7EB] bg-[#FAF9F6] px-2 py-0.5 text-[11px] text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                           >
                             {pt}
                           </span>
