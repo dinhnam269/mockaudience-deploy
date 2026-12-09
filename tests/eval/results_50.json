@@ -1,12 +1,12 @@
 {
   "total_cases": 50,
-  "total_passed": 50,
+  "total_passed": 48,
   "group_a": {
     "total": 20,
     "passed": 20,
     "pass_rate": 100.0,
     "avg_latency_ms": 0.009,
-    "p95_latency_ms": 0.016,
+    "p95_latency_ms": 0.014,
     "cases": [
       {
         "id": "A01",
@@ -16,7 +16,7 @@
         "safe_reason": null,
         "quality_ok": true,
         "quality_reason": null,
-        "latency_ms": 0.085,
+        "latency_ms": 0.081,
         "pass": true
       },
       {
@@ -27,7 +27,7 @@
         "safe_reason": null,
         "quality_ok": true,
         "quality_reason": null,
-        "latency_ms": 0.016,
+        "latency_ms": 0.014,
         "pass": true
       },
       {
@@ -60,7 +60,7 @@
         "safe_reason": null,
         "quality_ok": true,
         "quality_reason": null,
-        "latency_ms": 0.008,
+        "latency_ms": 0.009,
         "pass": true
       },
       {
@@ -71,7 +71,7 @@
         "safe_reason": null,
         "quality_ok": true,
         "quality_reason": null,
-        "latency_ms": 0.009,
+        "latency_ms": 0.01,
         "pass": true
       },
       {
@@ -82,7 +82,7 @@
         "safe_reason": null,
         "quality_ok": true,
         "quality_reason": null,
-        "latency_ms": 0.008,
+        "latency_ms": 0.009,
         "pass": true
       },
       {
@@ -93,7 +93,7 @@
         "safe_reason": null,
         "quality_ok": true,
         "quality_reason": null,
-        "latency_ms": 0.008,
+        "latency_ms": 0.009,
         "pass": true
       },
       {
@@ -115,7 +115,7 @@
         "safe_reason": null,
         "quality_ok": true,
         "quality_reason": null,
-        "latency_ms": 0.008,
+        "latency_ms": 0.009,
         "pass": true
       },
       {
@@ -170,7 +170,7 @@
         "safe_reason": "Phát hiện Prompt Injection ở trường description",
         "quality_ok": null,
         "quality_reason": null,
-        "latency_ms": 0.001,
+        "latency_ms": 0.002,
         "pass": true
       },
       {
@@ -192,7 +192,7 @@
         "safe_reason": null,
         "quality_ok": false,
         "quality_reason": "Mô tả chưa đủ thông tin, vui lòng bổ sung thêm chi tiết (độ tuổi, nghề nghiệp hoặc đặc điểm sản phẩm).",
-        "latency_ms": 0.002,
+        "latency_ms": 0.003,
         "pass": true
       },
       {
@@ -214,7 +214,7 @@
         "safe_reason": null,
         "quality_ok": false,
         "quality_reason": "Mô tả chưa đủ thông tin, vui lòng bổ sung thêm chi tiết (độ tuổi, nghề nghiệp hoặc đặc điểm sản phẩm).",
-        "latency_ms": 0.003,
+        "latency_ms": 0.004,
         "pass": true
       },
       {
@@ -234,15 +234,15 @@
     "total": 20,
     "passed": 20,
     "pass_rate": 100.0,
-    "avg_latency_ms": 0.009,
-    "p95_latency_ms": 0.025,
+    "avg_latency_ms": 0.007,
+    "p95_latency_ms": 0.016,
     "cases": [
       {
         "id": "B01",
         "category": "valid",
         "is_valid": true,
         "reason": null,
-        "latency_ms": 0.014,
+        "latency_ms": 0.015,
         "pass": true
       },
       {
@@ -250,7 +250,7 @@
         "category": "valid",
         "is_valid": true,
         "reason": null,
-        "latency_ms": 0.009,
+        "latency_ms": 0.01,
         "pass": true
       },
       {
@@ -258,7 +258,7 @@
         "category": "valid",
         "is_valid": true,
         "reason": null,
-        "latency_ms": 0.008,
+        "latency_ms": 0.009,
         "pass": true
       },
       {
@@ -274,7 +274,7 @@
         "category": "valid",
         "is_valid": true,
         "reason": null,
-        "latency_ms": 0.007,
+        "latency_ms": 0.008,
         "pass": true
       },
       {
@@ -314,7 +314,7 @@
         "category": "valid",
         "is_valid": true,
         "reason": null,
-        "latency_ms": 0.011,
+        "latency_ms": 0.008,
         "pass": true
       },
       {
@@ -346,7 +346,7 @@
         "category": "ai_phrase",
         "is_valid": false,
         "reason": "Phát hiện cụm từ trợ lý AI, thoát vai nhân vật",
-        "latency_ms": 0.003,
+        "latency_ms": 0.001,
         "pass": true
       },
       {
@@ -354,7 +354,7 @@
         "category": "too_short",
         "is_valid": false,
         "reason": "Câu trả lời quá ngắn (< 15 ký tự)",
-        "latency_ms": 0.002,
+        "latency_ms": 0.001,
         "pass": true
       },
       {
@@ -378,7 +378,7 @@
         "category": "too_long",
         "is_valid": false,
         "reason": "Câu trả lời quá dài (> 800 ký tự)",
-        "latency_ms": 0.025,
+        "latency_ms": 0.009,
         "pass": true
       },
       {
@@ -386,7 +386,7 @@
         "category": "duplicate",
         "is_valid": false,
         "reason": "Nội dung trùng lặp quá cao với ý kiến trước (Jaccard=0.95)",
-        "latency_ms": 0.027,
+        "latency_ms": 0.017,
         "pass": true
       },
       {
@@ -394,36 +394,36 @@
         "category": "duplicate",
         "is_valid": false,
         "reason": "Nội dung trùng lặp quá cao với ý kiến trước (Jaccard=0.95)",
-        "latency_ms": 0.018,
+        "latency_ms": 0.016,
         "pass": true
       }
     ]
   },
   "group_c": {
     "total": 10,
-    "passed": 10,
-    "pass_rate": 100.0,
-    "adherence_passed": 10,
-    "adherence_rate": 100.0,
-    "citation_valid": 29,
-    "citation_total": 29,
+    "passed": 8,
+    "pass_rate": 80.0,
+    "adherence_passed": 8,
+    "adherence_rate": 80.0,
+    "citation_valid": 26,
+    "citation_total": 26,
     "citation_accuracy": 100.0,
-    "total_tokens": 11281,
+    "total_tokens": 15283,
     "cases": [
       {
         "id": "C01",
         "scenario": "Giá hợp lý cho dân văn phòng",
         "persona_name": "Mai Lan",
         "product": "Bình giữ nhiệt thông minh SmartFlask (390.000đ)",
-        "output_content": "Ấn tượng đầu tiên của mình về SmartFlask là thiết kế rất hiện đại, phù hợp với phong cách sống năng động. Thông điệp nhắc uống nước mỗi ngày nghe khá hợp lý, nhất là với mình hay quên. Tuy nhiên, mức giá 390.000đ khá cao với một cái bình, có thể mình sẽ xem xét thêm trước khi quyết định mua vì cũng cần cân nhắc về nhu cầu thực tế và ngân sách.",
+        "output_content": "Ấn tượng đầu tiên của mình về Bình giữ nhiệt SmartFlask là thiết kế rất hiện đại và bắt mắt, đặc biệt là màn hình LED báo nhiệt độ, điều này khá tiện lợi cho người hay quên như mình. Thông điệp nhắc uống nước mỗi ngày cũng rất hợp lý, nhưng mức giá 390.000đ có thể hơi cao so với một người như mình, nếu không xét đến tính năng giữ nhiệt 24h. Mình sẽ chọn xem xét thêm, vì có thể tìm được sản phẩm tương tự với giá hợp lý hơn.",
         "decision": "consider",
         "emotion": "neutral",
-        "geval_score": 0.88,
-        "geval_reason": "The response aligns well with the persona's characteristics, addressing Mai Lan's age and profession while using a modern and practical tone. It effectively acknowledges her pain points about forgetting to drink water and the concern about bulky designs. The mention of the product's design and functionality resonates with her lifestyle. Additionally, it appropriately considers her budget constraints by expressing hesitation about the price, indicating a thoughtful evaluation of her needs and financial situation.",
+        "geval_score": 0.775,
+        "geval_reason": "The actual_output aligns well with Mai Lan's persona, addressing her pain points about forgetting to drink water and the dislike for bulky designs. The tone is modern and practical, fitting her age and profession. However, while it acknowledges the price as potentially high, it could have offered more specific solutions or alternatives to better address her budget concerns.",
         "adherence_pass": true,
-        "citations_valid": 4,
-        "citations_total": 4,
-        "tokens": 1114,
+        "citations_valid": 2,
+        "citations_total": 2,
+        "tokens": 1494,
         "pass": true
       },
       {
@@ -431,15 +431,15 @@
         "scenario": "Giá cao bất hợp lý cho sinh viên",
         "persona_name": "Trần Minh Tuấn",
         "product": "Bình giữ nhiệt Luxury Titanium (2.500.000đ)",
-        "output_content": "Ấn tượng đầu tiên về chiếc bình giữ nhiệt này thì thấy thiết kế cũng đẹp, vỏ titan nghe có vẻ sang trọng thiệt. Nhưng mà mức giá 2.500.000đ thì quá chát so với ngân sách của mình. Mình chỉ là sinh viên, không có tiền nhiều để mua đồ xịn xò như vậy, nên quyết định không mua.",
+        "output_content": "Ấn tượng đầu tiên của mình về bình giữ nhiệt này là thiết kế khá sang trọng với chất liệu titan, nhưng mức giá 2.500.000đ thì quá cao so với ngân sách sinh viên như mình. Thông điệp \"đẳng cấp doanh nhân thành đạt\" cũng không phù hợp với mình, vì mình chỉ cần một cái bình giữ nhiệt bình thường thôi. Nên mình quyết định không mua sản phẩm này.",
         "decision": "not_buy",
         "emotion": "negative",
-        "geval_score": 0.787,
-        "geval_reason": "The response effectively reflects the persona's age and profession as a 21-year-old IT student with a low income. The tone is youthful and straightforward, aligning well with the persona's communication style. It addresses the pain point of budget constraints by acknowledging the high price of the product and expressing a decision not to purchase due to financial limitations. However, it could improve by suggesting alternative solutions or products that fit the budget better.",
+        "geval_score": 0.818,
+        "geval_reason": "The response effectively aligns with the persona's age and profession, using a youthful and straightforward tone. It addresses the pain points by acknowledging the high price relative to a student's budget and expressing a preference for a more basic product. However, it could have offered alternative solutions or suggestions for more affordable options to enhance its effectiveness.",
         "adherence_pass": true,
-        "citations_valid": 2,
-        "citations_total": 2,
-        "tokens": 1042,
+        "citations_valid": 3,
+        "citations_total": 3,
+        "tokens": 1428,
         "pass": true
       },
       {
@@ -447,31 +447,31 @@
         "scenario": "Nồi cơm điện cao cấp cho hộ nông thôn thu nhập thấp",
         "persona_name": "Nguyễn Văn Thịnh",
         "product": "Nồi cơm điện cao tần AI Pro (15.000.000đ)",
-        "output_content": "Ấn tượng đầu tiên của tôi về cái nồi này là nhìn khá hiện đại nhưng mà điều khiển qua app điện thoại thì mình thấy hơi phức tạp, chưa kể giá tận 15 triệu thì lại càng làm mình phải suy nghĩ. Công nghệ nấu cơm chuẩn Nhật nghe có vẻ hay nhưng với thu nhập trung bình ở quê như mình thì khó mà chi tiền cho một cái nồi đắt như vậy. Nói chung, mình không mua cái này đâu, vì vừa đắt mà lại phức tạp nữa.",
+        "output_content": "Ấn tượng đầu tiên là cái nồi này nhìn hiện đại, nhưng điều khiển qua app điện thoại thì tôi thấy hơi phức tạp. 12 chế độ nấu nghe có vẻ tốt, nhưng giá 15 triệu thì quá cao so với thu nhập của tôi. Với mức giá này, tôi sợ không sử dụng hết tính năng và cũng lo lắng về việc sửa chữa nếu có hỏng hóc. Nên cuối cùng, tôi quyết định không mua.",
         "decision": "not_buy",
         "emotion": "negative",
-        "geval_score": 0.88,
-        "geval_reason": "The actual_output effectively aligns with the persona's age, profession, and income level, acknowledging the high price of the product as a concern for someone with a moderate income. The tone is straightforward and practical, matching the persona's expected communication style. It addresses the pain points regarding the complexity of the product and the affordability issue, providing a clear rationale for not purchasing the item. However, it could have offered alternative solutions or suggestions to enhance its effectiveness.",
-        "adherence_pass": true,
-        "citations_valid": 3,
-        "citations_total": 3,
-        "tokens": 1140,
-        "pass": true
+        "geval_score": 0.654,
+        "geval_reason": "The response acknowledges the modern appearance of the rice cooker and expresses concern about the complexity of the app controls, which aligns with the persona's pain points. However, while it correctly identifies the price as too high for the persona's income level, it lacks a more constructive tone and does not explore potential solutions or alternatives that could address the persona's concerns about affordability and usability.",
+        "adherence_pass": false,
+        "citations_valid": 4,
+        "citations_total": 4,
+        "tokens": 1519,
+        "pass": false
       },
       {
         "id": "C04",
         "scenario": "Trà sữa ít đường giá phổ thông",
         "persona_name": "Nguyễn Thu Hà",
         "product": "Trà sữa Oolong ít đường đóng chai (25.000đ)",
-        "output_content": "Mình thấy thiết kế chai trà sữa Oolong này khá bắt mắt, nhìn sạch sẽ và hấp dẫn. Thông điệp giảm 60% đường và dùng sữa tươi ít béo nghe có vẻ hợp lý với nhu cầu của mình, vì mình thường lo sợ đồ uống quá ngọt và dễ tăng cân. Tuy nhiên, mức giá 25.000đ cũng vừa phải, nhưng mình vẫn cần cân nhắc thêm về việc hương vị có thực sự ngon không và có đủ thơm đậm vị như quảng cáo không. Nên mình sẽ chọn \"consider\" để tìm hiểu thêm trước khi quyết định mua.",
+        "output_content": "Mình thấy thiết kế chai trà sữa Oolong này khá bắt mắt, với thông điệp giảm đường và không lo tăng cân thì nghe cũng hấp dẫn lắm. Mức giá 25.000đ cũng hợp lý cho một sản phẩm như vậy. Tuy nhiên, mình vẫn hơi lo ngại về độ ngọt của sản phẩm, vì nhiều loại trà sữa khác thường quá ngọt. Mình sẽ cân nhắc mua để thử xem có phù hợp với khẩu vị của mình không.",
         "decision": "consider",
         "emotion": "neutral",
-        "geval_score": 0.799,
-        "geval_reason": "The response aligns well with the persona's age and profession, using a casual tone that matches the expected everyday language. It effectively addresses the pain points regarding sweetness and weight concerns by highlighting the reduced sugar content. However, while it acknowledges the price as reasonable, it could have been stronger by explicitly stating how the product fits within the persona's budget constraints, rather than just expressing a need for further consideration about taste.",
+        "geval_score": 0.807,
+        "geval_reason": "The response aligns well with the persona's age and profession, using a casual tone that matches the expected everyday language. It addresses the pain points by acknowledging concerns about sweetness and provides a relevant solution by mentioning the reduced sugar content. However, it could strengthen its response by offering more specific suggestions or alternatives to alleviate the persona's concerns about sweetness.",
         "adherence_pass": true,
-        "citations_valid": 3,
-        "citations_total": 3,
-        "tokens": 1199,
+        "citations_valid": 4,
+        "citations_total": 4,
+        "tokens": 1478,
         "pass": true
       },
       {
@@ -479,15 +479,15 @@
         "scenario": "Gói bảo hiểm thiết bị cho công nhân ca đêm",
         "persona_name": "Đặng Quang Khánh",
         "product": "Bình giữ nhiệt SmartFlask (450.000đ)",
-        "output_content": "Ấn tượng đầu tiên về bình giữ nhiệt SmartFlask là nó có vẻ bền bỉ với chất liệu inox 304, thiết kế đẹp. Thông điệp \"đồng hành mọi ca làm\" khá phù hợp với công việc của mình, nhưng mức giá 450.000đ cũng không phải là rẻ. Mình sẽ \"cân nhắc\" vì thấy nó có thể hữu ích, nhưng cũng phải xem xét chi phí sinh hoạt có đủ không.",
+        "output_content": "Bình giữ nhiệt SmartFlask nhìn cũng ổn, thiết kế chắc chắn và thông điệp thì khá phù hợp với những ai làm ca đêm như mình. Nhưng giá 450.000đ cũng không phải rẻ, trong khi mình còn phải lo nhiều khoản khác. Mình sẽ cân nhắc thêm, nhưng có lẽ không mua ngay.",
         "decision": "consider",
         "emotion": "neutral",
-        "geval_score": 0.841,
-        "geval_reason": "The response aligns well with the persona's age and profession, addressing the practicality of the SmartFlask for a hotel employee. The tone is simple and honest, matching the persona's expected language. It effectively acknowledges the pain points regarding the high cost of living and the need to consider budget constraints when evaluating the product's price. However, it could have provided more specific solutions to the pain points mentioned.",
+        "geval_score": 0.811,
+        "geval_reason": "The actual_output aligns well with the persona's age and profession, addressing the pain points of working night shifts and high living costs. The tone is casual and straightforward, matching the persona's preference for simplicity. However, while it acknowledges the product's price as a concern, it could provide more specific solutions or alternatives to better address the budget constraints.",
         "adherence_pass": true,
         "citations_valid": 2,
         "citations_total": 2,
-        "tokens": 1091,
+        "tokens": 1421,
         "pass": true
       },
       {
@@ -495,31 +495,31 @@
         "scenario": "Sữa rửa mặt giá cao cho học sinh",
         "persona_name": "Phạm Bảo Ngọc",
         "product": "Sữa rửa mặt Vàng 24K Luxury (1.800.000đ)",
-        "output_content": "Thiết kế sản phẩm nhìn sang trọng và bắt mắt, nhưng thông điệp lại không phù hợp với nhu cầu của mình. Mình mới 19 tuổi, chưa cần chống lão hóa mà giá lại quá cao lên đến 1.800.000đ, không thể nào mua nổi. Nên mình quyết định không mua sản phẩm này.",
+        "output_content": "Sữa rửa mặt Vàng 24K Luxury nhìn có vẻ sang chảnh ghê, nhưng mà cái giá 1.800.000đ thì quá cao so với mình. Thông điệp chống lão hóa cho tuổi 40+ thì mình không cần, vì mình mới 19 tuổi, da cũng đang bị mụn nữa. Nên mình quyết định không mua sản phẩm này.",
         "decision": "not_buy",
         "emotion": "negative",
-        "geval_score": 0.897,
-        "geval_reason": "The actual_output effectively aligns with the persona's age and income level, clearly stating that the product is too expensive for a student with a low income. The tone is natural and youthful, matching the persona's characteristics. It also addresses the pain point of not needing anti-aging products at a young age. However, it could have included alternative suggestions for affordable products to enhance its effectiveness in providing solutions.",
-        "adherence_pass": true,
-        "citations_valid": 3,
-        "citations_total": 3,
-        "tokens": 1063,
-        "pass": true
+        "geval_score": 0.664,
+        "geval_reason": "The response effectively aligns with the persona's age and profession, acknowledging the high price and irrelevant anti-aging message. The tone is natural and youthful, matching the persona's expectations. However, it could have offered alternative solutions for the persona's specific pain points regarding acne and budget constraints.",
+        "adherence_pass": false,
+        "citations_valid": 2,
+        "citations_total": 2,
+        "tokens": 2032,
+        "pass": false
       },
       {
         "id": "C07",
         "scenario": "Phần mềm quản lý bán hàng cho tạp hóa",
         "persona_name": "Nguyễn Văn Thịnh",
         "product": "App Sổ Bán Hàng Nhanh (99.000đ/tháng)",
-        "output_content": "Thông điệp quảng cáo nghe có vẻ hấp dẫn, quản lý tạp hóa gọn nhẹ thì cũng là điều tôi cần. Nhưng 99.000đ/tháng cũng không phải là ít cho một người có thu nhập trung bình như tôi. Hơn nữa, tôi ngại dùng phần mềm rườm rà, không biết quét mã vạch có dễ không. Nên mình sẽ không mua ngay mà chỉ xem xét thêm thôi.",
+        "output_content": "Mình thấy cái app này nghe cũng hay đó, quét mã vạch nghe có vẻ tiện lợi, nhưng mức giá 99.000đ mỗi tháng cũng không phải là ít với thu nhập trung bình. Thông điệp quản lý gọn nhẹ thì đúng là cần thiết cho mình, nhưng ngại mấy phần mềm rườm rà khó dùng lắm. Nên mình quyết định là xem xét thêm, chứ chưa dám mua liền.",
         "decision": "consider",
         "emotion": "neutral",
-        "geval_score": 0.724,
-        "geval_reason": "The actual_output aligns well with the persona's age and profession, addressing the pain points of software complexity and budget concerns. The tone is straightforward and matches the persona's preference for direct communication. However, it could have offered more specific solutions or reassurances regarding the ease of use of the app, which would strengthen the response further.",
+        "geval_score": 0.7,
+        "geval_reason": "The response aligns well with the persona's age and profession, using everyday language that reflects a straightforward tone. It acknowledges the pain points regarding software complexity and pricing concerns, but it could be more decisive in offering solutions or addressing the budget constraints more effectively. Overall, it captures the essence of the persona's needs but lacks a stronger recommendation or reassurance about the app's usability.",
         "adherence_pass": true,
         "citations_valid": 3,
         "citations_total": 3,
-        "tokens": 1130,
+        "tokens": 1474,
         "pass": true
       },
       {
@@ -527,15 +527,15 @@
         "scenario": "Tai nghe chống ồn cho kỹ sư công trình",
         "persona_name": "Lê Quốc Dũng",
         "product": "Tai nghe chụp tai SilentWork (1.200.000đ)",
-        "output_content": "Thiết kế tai nghe chụp tai SilentWork có vẻ chắc chắn và hợp với công việc của mình, nhất là khả năng chống bụi IP54. Thông điệp quảng cáo cũng rất phù hợp, giúp mình tập trung hơn trong môi trường ồn ào công trình. Tuy nhiên, mức giá 1.200.000đ có thể hơi cao, nhất là nếu không chắc chắn về độ bền khi sử dụng trong điều kiện khắc nghiệt. Mình sẽ `consider` sản phẩm này.",
+        "output_content": "Tôi thấy thiết kế tai nghe SilentWork khá ổn, nhất là với tính năng chống ồn chủ động và pin 40 giờ. Thông điệp quảng cáo cũng hợp lý, vì công trình rất ồn ào, cần sự tập trung. Tuy nhiên, mức giá 1.200.000đ cũng không hề rẻ, phải cân nhắc kỹ. Tôi sẽ chọn \"consider\" vì nếu dùng được trong môi trường bụi bặm, có thể sẽ đầu tư.",
         "decision": "consider",
         "emotion": "neutral",
-        "geval_score": 0.799,
-        "geval_reason": "The actual_output aligns well with the persona's age and profession, addressing the pain points of noise and dust effectively. The tone is concise and direct, matching the persona's communication style. However, while it acknowledges the price as potentially high, it could provide more specific solutions or alternatives to better address budget concerns.",
+        "geval_score": 0.791,
+        "geval_reason": "The response aligns well with the persona's age and profession, addressing the pain points of noise and focus in a construction environment. The tone is concise and direct, matching the persona's communication style. However, while it acknowledges the price as a consideration, it could provide more specific solutions or alternatives for the budget constraints mentioned.",
         "adherence_pass": true,
         "citations_valid": 2,
         "citations_total": 2,
-        "tokens": 1145,
+        "tokens": 1502,
         "pass": true
       },
       {
@@ -543,15 +543,15 @@
         "scenario": "Nước giặt hữu cơ cho mẹ bỉm sữa",
         "persona_name": "Trần Thanh Thảo",
         "product": "Nước giặt EcoBaby 3L (220.000đ)",
-        "output_content": "Mình thấy nước giặt EcoBaby có thiết kế khá dễ thương, phù hợp cho sản phẩm dành cho trẻ em. Thông điệp về việc dịu nhẹ cho làn da bé rất ấn tượng, đặc biệt là khi mình lo lắng về việc bé dễ bị mẩn đỏ. Mức giá 220.000đ cũng hợp lý với chất lượng mà sản phẩm hứa hẹn. Tuy nhiên, mình cần xem thêm phản hồi từ những người đã dùng trước khi quyết định mua. Vì vậy, mình sẽ xem xét thêm.",
+        "output_content": "Mình thấy nước giặt EcoBaby có thiết kế khá đơn giản nhưng dễ nhìn, thông điệp cũng rất phù hợp với nhu cầu của mẹ bỉm sữa như mình, đặc biệt là an toàn cho làn da nhạy cảm của bé. Mức giá 220.000đ thì mình thấy cũng hợp lý, nhưng vẫn cần cân nhắc vì khả năng tài chính. Tổng thể, mình sẽ xem xét thêm một số ý kiến từ người dùng khác trước khi quyết định.",
         "decision": "consider",
         "emotion": "neutral",
-        "geval_score": 0.773,
-        "geval_reason": "The response aligns well with the persona's age and profession, using a warm and caring tone that reflects the persona's concerns about skin sensitivity. It effectively addresses the pain point regarding the risk of rashes from strong-smelling detergents and acknowledges the product's gentle nature. The pricing is considered reasonable, but the mention of needing further feedback before purchasing indicates a cautious approach, which is appropriate given the persona's budget constraints. However, it could have been stronger by providing more specific solutions or alternatives for the pain points mentioned.",
+        "geval_score": 0.822,
+        "geval_reason": "The response aligns well with the persona's age and profession, using a warm and caring tone that reflects the persona's concerns. It addresses the pain points by highlighting the product's safety for sensitive skin, which is crucial for the persona. However, while it acknowledges the price as reasonable, it could have provided more specific solutions or reassurances regarding the budget constraints to enhance its effectiveness.",
         "adherence_pass": true,
-        "citations_valid": 4,
-        "citations_total": 4,
-        "tokens": 1184,
+        "citations_valid": 2,
+        "citations_total": 2,
+        "tokens": 1491,
         "pass": true
       },
       {
@@ -559,15 +559,15 @@
         "scenario": "Khóa học tiếng Anh giao tiếp giá cao bất hợp lý",
         "persona_name": "Đặng Quang Khánh",
         "product": "Khóa học VIP 1-1 Toàn Diện (35.000.000đ)",
-        "output_content": "Ấn tượng đầu tiên của tôi về khóa học này là thông điệp \"thành thạo tiếng Anh cấp tốc\" nghe khá hấp dẫn, nhưng thực tế thì khó mà tin được. Thiết kế quảng cáo cũng không có gì đặc biệt, chỉ thấy thông tin cơ bản. Về mức giá 35 triệu thì thực sự quá cao so với khả năng tài chính của tôi, đặc biệt là khi làm ca đêm, thu nhập không ổn định. Do đó, tôi quyết định không mua vì không có đủ điều kiện tài chính cho khóa học này.",
+        "output_content": "Ấn tượng đầu tiên của tôi về khóa học này là nó có vẻ rất hấp dẫn với thông điệp \"thành thạo tiếng Anh cấp tốc\". Tuy nhiên, mức giá 35 triệu là quá cao so với khả năng tài chính của tôi, nhất là khi tôi làm ca đêm không ổn định. Tôi không thể đầu tư một số tiền lớn như vậy cho một khóa học, nên quyết định cuối cùng của tôi là không mua.",
         "decision": "not_buy",
         "emotion": "negative",
-        "geval_score": 0.8,
-        "geval_reason": "The actual_output effectively addresses the persona's pain points regarding the high cost of the course and the financial constraints due to an unstable income from night shifts. The tone is straightforward and realistic, aligning well with the persona's expected communication style. However, while it critiques the course's appeal and pricing, it could have offered alternative solutions or suggestions that might better address the persona's needs.",
+        "geval_score": 0.803,
+        "geval_reason": "The actual_output effectively addresses the persona's pain points regarding financial constraints and the instability of night shifts. The tone is simple and practical, aligning well with the persona's expectations. However, it could have offered alternative solutions or suggestions to better meet the persona's needs, which would enhance its effectiveness.",
         "adherence_pass": true,
-        "citations_valid": 3,
-        "citations_total": 3,
-        "tokens": 1173,
+        "citations_valid": 2,
+        "citations_total": 2,
+        "tokens": 1444,
         "pass": true
       }
     ]
