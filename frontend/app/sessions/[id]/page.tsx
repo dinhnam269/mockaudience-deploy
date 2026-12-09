@@ -1,29 +1,36 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   Clock,
   Coins,
   Cpu,
   FileBarChart2,
   FileText,
+  Layers,
   ListChecks,
   Loader2,
   MessageSquarePlus,
   Play,
+  Printer,
   RotateCcw,
   Send,
   ShieldCheck,
+  Sparkles,
   Square,
   Trash2,
   Users,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { AggregateReportPanel } from "@/components/AggregateReportPanel";
+import { useLanguage } from "@/components/LanguageContext";
 import { EmotionBadge, PersonaAvatar } from "@/components/PersonaAvatar";
+import { Roundtable2D } from "@/components/Roundtable2D";
 import {
   confirmSessionBudget,
   getCampaign,
@@ -39,6 +46,7 @@ import {
   type CampaignRead,
   type DecisionType,
   type MessageRead,
+  type RecommendedFix,
   type ReportRead,
   type SentimentType,
   type SessionRead,
@@ -79,7 +87,7 @@ const SENTIMENT_BADGE: Record<SentimentType, { label: string; className: string 
   neutral: {
     label: "Trung lập",
     className:
-      "border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-950/50 dark:text-indigo-300",
+      "border-[#E5E7EB] bg-[#F0F7F5] dark:bg-slate-800 text-[#0F5146] dark:border-slate-700 dark:border-slate-700 dark:text-slate-300",
   },
   negative: {
     label: "Tiêu cực",
@@ -132,7 +140,7 @@ function getStatusBadge(status: SessionStatus) {
       );
     default:
       return (
-        <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-950/50 dark:text-indigo-300">
+        <span className="inline-flex items-center gap-1 rounded-full border border-[#E5E7EB] bg-[#F0F7F5] dark:bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-[#0F5146] dark:border-slate-700 dark:border-slate-700 dark:text-slate-300">
           Chờ xác nhận
         </span>
       );
@@ -141,7 +149,20 @@ function getStatusBadge(status: SessionStatus) {
 
 export default function SessionDetailPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const { t } = useLanguage();
   const sessionId = params.id;
+
+  const decisionBadgeMap: Record<DecisionType, { label: string; className: string }> = {
+    buy: { label: t.common.buy, className: DECISION_BADGE.buy.className },
+    consider: { label: t.common.consider, className: DECISION_BADGE.consider.className },
+    not_buy: { label: t.common.notBuy, className: DECISION_BADGE.not_buy.className },
+  };
+  const sentimentBadgeMap: Record<SentimentType, { label: string; className: string }> = {
+    positive: { label: t.common.positive, className: SENTIMENT_BADGE.positive.className },
+    neutral: { label: t.common.neutral, className: SENTIMENT_BADGE.neutral.className },
+    negative: { label: t.common.negative, className: SENTIMENT_BADGE.negative.className },
+  };
 
   const [session, setSession] = useState<SessionRead | null>(null);
   const [campaign, setCampaign] = useState<CampaignRead | null>(null);
@@ -151,7 +172,7 @@ export default function SessionDetailPage() {
   const [isLoadingReport, setIsLoadingReport] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<"report" | "logs">("report");
+  const [activeTab, setActiveTab] = useState<"report" | "aggregate" | "logs">("report");
   const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -168,6 +189,30 @@ export default function SessionDetailPage() {
   const [interjectNotice, setInterjectNotice] = useState<string | null>(null);
 
   const [actionError, setActionError] = useState<string | null>(null);
+
+  function handleRetestWithFix(fix: RecommendedFix) {
+    const nextPrice = fix.new_price?.trim() || campaign?.price || meta.price || "";
+    const nextMessage = fix.new_message?.trim() || campaign?.message || "";
+    const prefillPayload = {
+      fixTitle: fix.title,
+      product_name: campaign?.product_name || meta.product_name || "",
+      description: campaign?.description || "",
+      price: nextPrice,
+      message: nextMessage,
+      rounds: session?.rounds ?? 3,
+      persona_ids: campaign?.persona_ids ?? [],
+    };
+    try {
+      sessionStorage.setItem("mockaudience_fix_prefill", JSON.stringify(prefillPayload));
+    } catch {
+      // Ignore storage errors and rely on query params
+    }
+    const search = new URLSearchParams();
+    if (fix.new_price?.trim()) search.set("fix_price", fix.new_price.trim());
+    if (fix.new_message?.trim()) search.set("fix_message", fix.new_message.trim());
+    const qs = search.toString();
+    router.push(qs ? `/campaigns/new?${qs}` : "/campaigns/new");
+  }
 
   useEffect(() => {
     return () => {
@@ -403,8 +448,8 @@ export default function SessionDetailPage() {
       currentStep={isBudgetStep ? 3 : 4}
     >
       {isLoading && (
-        <div className="flex items-center justify-center rounded-2xl border border-indigo-100 bg-white p-12 text-sm text-slate-500 shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" /> Đang tải phiên #{sessionId}...
+        <div className="flex items-center justify-center rounded-2xl border border-[#E5E7EB] bg-white p-12 text-sm text-slate-500 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-slate-800 dark:bg-[#141820] dark:text-slate-400">
+          <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F5146]" /> Đang tải phiên #{sessionId}...
         </div>
       )}
 
@@ -420,9 +465,9 @@ export default function SessionDetailPage() {
       {/* TRẠNG THÁI 1: Xác nhận ngân sách (Stepper Bước 3) */}
       {!isLoading && session && isBudgetStep && (
         <div className="mx-auto max-w-xl py-6">
-          <section className="space-y-6 rounded-2xl border border-indigo-100 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-            <div className="space-y-1 border-b border-indigo-100/80 pb-4 dark:border-slate-800">
-              <div className="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+          <section className="space-y-6 rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-slate-800 dark:bg-[#141820]">
+            <div className="space-y-1 border-b border-[#E5E7EB] pb-4 dark:border-slate-800">
+              <div className="text-xs font-semibold uppercase tracking-wider text-[#0F5146] dark:border-slate-700 dark:text-slate-300">
                 Phiên #{session.id} • Xác nhận ngân sách
               </div>
               <h1 className="text-lg font-bold text-slate-900 dark:text-white">
@@ -433,7 +478,7 @@ export default function SessionDetailPage() {
                   <span className="font-medium text-slate-700 dark:text-slate-200">Giá: {meta.price}</span>
                 )}
                 <span className="inline-flex items-center gap-1">
-                  <Users className="h-3.5 w-3.5 text-indigo-500" />
+                  <Users className="h-3.5 w-3.5 text-[#0F5146]" />
                   {meta.persona_count ? `${meta.persona_count} Persona` : "3–5 Persona"}
                 </span>
                 <span>• {session.rounds} vòng thảo luận</span>
@@ -441,12 +486,12 @@ export default function SessionDetailPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 dark:border-slate-700 dark:bg-slate-800/70">
+              <div className="rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] p-4 dark:border-slate-700 dark:bg-slate-800/70">
                 <label
                   htmlFor="max-tokens-input"
                   className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400"
                 >
-                  <Cpu className="h-3.5 w-3.5 text-indigo-500" />
+                  <Cpu className="h-3.5 w-3.5 text-[#0F5146]" />
                   <span>Token tối đa</span>
                 </label>
                 <input
@@ -456,13 +501,13 @@ export default function SessionDetailPage() {
                   step={1000}
                   value={maxTokensInput}
                   onChange={(e) => setMaxTokensInput(Number(e.target.value) || 0)}
-                  className="mt-1.5 w-full rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xl font-bold tracking-tight text-slate-900 focus:border-indigo-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  className="mt-1.5 w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xl font-bold tracking-tight text-slate-900 focus:border-[#0F5146] focus:outline-none dark:border-slate-700 dark:bg-[#141820] dark:text-white"
                 />
               </div>
 
-              <div className="rounded-xl border border-violet-100 bg-violet-50/40 p-4 dark:border-slate-700 dark:bg-slate-800/70">
+              <div className="rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] p-4 dark:border-slate-700 dark:bg-slate-800/70">
                 <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-                  <Coins className="h-3.5 w-3.5 text-violet-500" />
+                  <Coins className="h-3.5 w-3.5 text-[#0F5146]" />
                   <span>Chi phí tối đa</span>
                 </div>
                 <div className="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
@@ -485,7 +530,7 @@ export default function SessionDetailPage() {
               type="button"
               onClick={handleConfirmAndStart}
               disabled={isStarting}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:from-indigo-500 hover:to-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F5146] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:bg-[#0B3D35] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isStarting ? (
                 <>
@@ -507,7 +552,7 @@ export default function SessionDetailPage() {
       {!isLoading && session && !isBudgetStep && (
         <div className="space-y-5">
           {/* Thanh Info bar gọn phía trên */}
-          <section className="rounded-2xl border border-indigo-100 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-slate-800 dark:bg-[#141820]">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -515,13 +560,13 @@ export default function SessionDetailPage() {
                     {meta.product_name || `Chiến dịch #${session.campaign_id}`}
                   </h1>
                   {meta.price && (
-                    <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                    <span className="rounded-md bg-[#F0F7F5] dark:bg-slate-800 px-2 py-0.5 text-xs font-medium text-[#0F5146] dark:border-slate-700 dark:text-slate-300">
                       {meta.price}
                     </span>
                   )}
                   {getStatusBadge(session.status)}
                   {campaign?.document_text && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700 dark:border-violet-500/30 dark:bg-violet-950/50 dark:text-violet-300">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#E5E7EB] bg-[#FAF9F6] dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-[#374151] dark:border-slate-700 dark:text-slate-300">
                       <FileText className="h-3 w-3" />
                       Có tài liệu PDF/TXT
                     </span>
@@ -530,12 +575,12 @@ export default function SessionDetailPage() {
 
                 {/* Thanh tiến độ token mảnh */}
                 <div className="mt-2.5 flex items-center gap-3">
-                  <div className="h-1.5 w-48 overflow-hidden rounded-full bg-indigo-100 sm:w-64 dark:bg-slate-800">
+                  <div className="h-1.5 w-48 overflow-hidden rounded-full bg-[#F0F7F5] sm:w-64 dark:bg-slate-800">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${
                         session.status === "completed"
                           ? "bg-emerald-500"
-                          : "bg-gradient-to-r from-indigo-600 to-violet-600"
+                          : "bg-[#0F5146]"
                       }`}
                       style={{ width: `${tokenProgress}%` }}
                     />
@@ -547,7 +592,7 @@ export default function SessionDetailPage() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 print:hidden">
                 {session.status === "running" && (
                   <button
                     type="button"
@@ -565,7 +610,7 @@ export default function SessionDetailPage() {
                     type="button"
                     onClick={handleResume}
                     disabled={isResuming}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:from-indigo-500 hover:to-violet-500 disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F5146] px-3.5 py-2 text-xs font-semibold text-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:bg-[#0B3D35] disabled:opacity-60"
                   >
                     {isResuming ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -618,11 +663,23 @@ export default function SessionDetailPage() {
             )}
           </section>
 
+          {/* Bàn tròn thảo luận 2D */}
+          <Roundtable2D
+            productName={meta.product_name || campaign?.product_name || `Chiến dịch #${session.campaign_id}`}
+            price={meta.price || campaign?.price}
+            imageUrl={campaign?.image_urls?.[0]}
+            status={session.status}
+            rounds={session.rounds}
+            personaCount={meta.persona_count || campaign?.persona_ids.length || 3}
+            messages={messages}
+            onSelectMessage={(msgId) => handleJumpToCitation(msgId)}
+          />
+
           {/* 2 cột: 55% trái (Phòng chat) / 45% phải (Tabs Báo cáo & Chi tiết) */}
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[11fr_9fr]">
             {/* CỘT TRÁI (55%): Phòng chat */}
-            <section className="space-y-5 rounded-2xl border border-indigo-100 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-100 pb-3 dark:border-slate-800">
+            <section className="space-y-5 rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-slate-800 dark:bg-[#141820]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-3 dark:border-slate-800">
                 <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
                   Phòng thảo luận ({messages.length} lượt)
                 </h2>
@@ -640,13 +697,13 @@ export default function SessionDetailPage() {
               {canInterject && (
                 <form
                   onSubmit={handleInterject}
-                  className="space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/50 p-3.5 dark:border-indigo-500/20 dark:bg-indigo-950/30"
+                  className="space-y-2 rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] dark:bg-slate-800 p-3.5 print:hidden dark:border-slate-700 dark:border-slate-700 dark:text-slate-300"
                 >
                   <label
                     htmlFor="interject-input"
-                    className="flex items-center gap-1.5 text-xs font-semibold text-indigo-900 dark:text-indigo-200"
+                    className="flex items-center gap-1.5 text-xs font-semibold text-[#0F5146] dark:border-slate-700 dark:text-slate-300"
                   >
-                    <MessageSquarePlus className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                    <MessageSquarePlus className="h-3.5 w-3.5 text-[#0F5146] dark:border-slate-700 dark:text-slate-300" />
                     <span>Chen câu hỏi giữa phiên (US-07)</span>
                   </label>
                   <div className="flex gap-2">
@@ -656,19 +713,19 @@ export default function SessionDetailPage() {
                       value={interjectInput}
                       onChange={(e) => setInterjectInput(e.target.value)}
                       placeholder="VD: Nếu giảm giá còn 350.000đ thì mọi người có mua ngay không?"
-                      className="w-full rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
+                      className="w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#0F5146] focus:outline-none dark:border-slate-700 dark:bg-[#141820] dark:text-slate-100 dark:placeholder:text-slate-500"
                     />
                     <button
                       type="submit"
                       disabled={isInterjecting}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:from-indigo-500 hover:to-violet-500 disabled:opacity-60"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#0F5146] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#0B3D35] disabled:opacity-60"
                     >
                       {isInterjecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
                       <span>Gửi</span>
                     </button>
                   </div>
                   {(interjectNotice || session.pending_interject) && (
-                    <p className="text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
+                    <p className="text-[11px] font-medium text-[#0F5146] dark:border-slate-700 dark:text-slate-300">
                       {interjectNotice || `Đang chờ vòng sau trả lời: "${session.pending_interject}"`}
                     </p>
                   )}
@@ -679,7 +736,7 @@ export default function SessionDetailPage() {
                 <div className="flex flex-col items-center justify-center py-12 text-center text-sm text-slate-500 dark:text-slate-400">
                   {session.status === "running" ? (
                     <>
-                      <Loader2 className="mb-2 h-5 w-5 animate-spin text-indigo-600" />
+                      <Loader2 className="mb-2 h-5 w-5 animate-spin text-[#0F5146]" />
                       <p>Các Persona đang đọc thông tin sản phẩm và chuẩn bị phản hồi...</p>
                     </>
                   ) : (
@@ -691,18 +748,18 @@ export default function SessionDetailPage() {
                   {groupedRounds.map(([roundNumber, roundMsgs]) => (
                     <div key={roundNumber} className="space-y-3">
                       <div className="flex items-center gap-3">
-                        <span className="h-px flex-1 bg-indigo-100 dark:bg-slate-800" />
-                        <span className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-0.5 text-[11px] font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-950/50 dark:text-indigo-300">
+                        <span className="h-px flex-1 bg-[#F0F7F5] dark:bg-slate-800" />
+                        <span className="rounded-full border border-[#E5E7EB] bg-[#F0F7F5] dark:bg-slate-800 px-3 py-0.5 text-[11px] font-semibold text-[#0F5146] dark:border-slate-700 dark:border-slate-700 dark:text-slate-300">
                           Vòng {roundNumber}
                         </span>
-                        <span className="h-px flex-1 bg-indigo-100 dark:bg-slate-800" />
+                        <span className="h-px flex-1 bg-[#F0F7F5] dark:bg-slate-800" />
                       </div>
 
                       <div className="space-y-3">
                         {roundMsgs.map((msg) => {
                           const isThinkingFallback =
                             msg.is_blocked || msg.content.includes("đang suy nghĩ thêm...");
-                          const decisionBadge = msg.decision ? DECISION_BADGE[msg.decision] : null;
+                          const decisionBadge = msg.decision ? decisionBadgeMap[msg.decision] : null;
                           const isHighlighted = highlightedMsgId === String(msg.id);
                           const emotion = msg.emotion ?? "neutral";
 
@@ -712,8 +769,8 @@ export default function SessionDetailPage() {
                               id={`msg-${msg.id}`}
                               className={`rounded-2xl p-4 transition-all duration-300 ${
                                 isHighlighted
-                                  ? "border-2 border-amber-400 bg-amber-50/90 ring-2 ring-amber-200/70 dark:bg-amber-950/40"
-                                  : "border border-indigo-100/70 bg-indigo-50/35 dark:border-slate-800 dark:bg-slate-800/60"
+                                  ? "border-2 border-[#0F5146] bg-[#F0F7F5] dark:bg-emerald-950/30"
+                                  : "border border-[#E5E7EB] bg-[#FAF9F6] dark:border-slate-800 dark:bg-[#141820]"
                               }`}
                             >
                               <div className="flex items-start gap-3">
@@ -721,7 +778,7 @@ export default function SessionDetailPage() {
 
                                 <div className="min-w-0 flex-1">
                                   <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <div className="flex flex-wrap items-center gap-2">
+                                    <div className="flex flex-wrap items-center gap-2 print:hidden">
                                       <span className="text-sm font-semibold text-slate-900 dark:text-white">
                                         {msg.persona_name}
                                       </span>
@@ -765,32 +822,46 @@ export default function SessionDetailPage() {
             </section>
 
             {/* CỘT PHẢI (45%): Tabs Báo cáo tổng hợp & Chi tiết phiên & Token */}
-            <aside className="overflow-hidden rounded-2xl border border-indigo-100 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <aside className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-slate-800 dark:bg-[#141820]">
               {/* Thanh Tabs ngang */}
-              <div className="flex border-b border-indigo-100 bg-indigo-50/40 px-4 pt-2 dark:border-slate-800 dark:bg-slate-800/50">
+              <div className="flex border-b border-[#E5E7EB] bg-[#FAF9F6] px-4 pt-2 print:hidden dark:border-slate-800 dark:bg-[#141820]">
                 <button
                   type="button"
                   onClick={() => setActiveTab("report")}
                   className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-semibold transition ${
                     activeTab === "report"
-                      ? "border-indigo-600 text-indigo-700 dark:border-indigo-400 dark:text-indigo-300"
-                      : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                      ? "border-[#0F5146] text-[#0F5146] dark:border-emerald-400 dark:text-emerald-300"
+                      : "border-transparent text-[#6B7280] hover:text-[#111827] dark:text-slate-400 dark:hover:text-slate-200"
                   }`}
                 >
-                  <FileBarChart2 className="h-3.5 w-3.5" />
-                  <span>Báo cáo tổng hợp</span>
+                  <FileBarChart2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <span>{t.sessionDetail.tabReport}</span>
                 </button>
+                {campaign && campaign.persona_ids.length >= 6 && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("aggregate")}
+                    className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-semibold transition ${
+                      activeTab === "aggregate"
+                        ? "border-[#0F5146] text-[#0F5146] dark:border-emerald-400 dark:text-emerald-300"
+                        : "border-transparent text-[#6B7280] hover:text-[#111827] dark:text-slate-400 dark:hover:text-slate-200"
+                    }`}
+                  >
+                    <Layers className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>{t.sessionDetail.tabAggregate}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setActiveTab("logs")}
                   className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-semibold transition ${
                     activeTab === "logs"
-                      ? "border-indigo-600 text-indigo-700 dark:border-indigo-400 dark:text-indigo-300"
-                      : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                      ? "border-[#0F5146] text-[#0F5146] dark:border-emerald-400 dark:text-emerald-300"
+                      : "border-transparent text-[#6B7280] hover:text-[#111827] dark:text-slate-400 dark:hover:text-slate-200"
                   }`}
                 >
-                  <ListChecks className="h-3.5 w-3.5" />
-                  <span>Chi tiết phiên &amp; Token</span>
+                  <ListChecks className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <span>{t.sessionDetail.tabLogs}</span>
                 </button>
               </div>
 
@@ -799,14 +870,14 @@ export default function SessionDetailPage() {
                   <div className="space-y-4">
                     {/* Trạng thái đang chạy */}
                     {session.status === "running" && (
-                      <div className="space-y-2.5 rounded-xl border border-indigo-100 bg-indigo-50/50 p-4 dark:border-slate-700 dark:bg-slate-800/60">
+                      <div className="space-y-2.5 rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] p-4 dark:border-slate-700 dark:bg-slate-800/60">
                         <div className="text-xs font-semibold text-slate-800 dark:text-white">Tiến trình phân tích</div>
                         <div className="flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-300">
                           <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                           <span>✓ Đọc ảnh &amp; sản phẩm</span>
                         </div>
                         <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-                          <Loader2 className="h-4 w-4 animate-spin text-indigo-500" />
+                          <Loader2 className="h-4 w-4 animate-spin text-[#0F5146]" />
                           <span>⏳ Đang thảo luận...</span>
                         </div>
                       </div>
@@ -823,7 +894,7 @@ export default function SessionDetailPage() {
                           type="button"
                           onClick={fetchReport}
                           disabled={isLoadingReport}
-                          className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:from-indigo-500 hover:to-violet-500 disabled:opacity-60"
+                          className="inline-flex items-center gap-2 rounded-lg bg-[#0F5146] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#0B3D35] disabled:opacity-60"
                         >
                           {isLoadingReport && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                           <span>Xem báo cáo từ dữ liệu đã có</span>
@@ -832,8 +903,8 @@ export default function SessionDetailPage() {
                     )}
 
                     {isLoadingReport && (
-                      <div className="flex items-center justify-center rounded-xl border border-indigo-100 bg-indigo-50/40 p-8 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-400">
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" /> Đang tổng hợp báo cáo Insight...
+                      <div className="flex items-center justify-center rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] p-8 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-400">
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F5146]" /> Đang tổng hợp báo cáo Insight...
                       </div>
                     )}
 
@@ -844,40 +915,142 @@ export default function SessionDetailPage() {
                     )}
 
                     {/* Nội dung Báo cáo tổng hợp */}
-                    {report && (
+                    {report && (() => {
+                      const buyCount = report.decision_breakdown.buy;
+                      const considerCount = report.decision_breakdown.consider;
+                      const notBuyCount = report.decision_breakdown.not_buy;
+                      const totalDecisions = buyCount + considerCount + notBuyCount;
+                      const denom = totalDecisions > 0 ? totalDecisions : 1;
+                      const buyPct = Math.round((buyCount / denom) * 1000) / 10;
+                      const considerPct = Math.round((considerCount / denom) * 1000) / 10;
+                      const notBuyPct = Math.round((notBuyCount / denom) * 1000) / 10;
+                      const recommendedFixes = report.recommended_fixes ?? [];
+
+                      return (
                       <div className="space-y-5">
+                        {/* Tiêu đề & Nút Xuất báo cáo PDF */}
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] dark:text-slate-400">
+                            {t.sessionDetail.overviewTitle}
+                          </h3>
+                          <button
+                            type="button"
+                            onClick={() => window.print()}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#374151] transition hover:border-[#0F5146] hover:text-[#0F5146] print:hidden dark:border-slate-700 dark:bg-[#141820] dark:text-slate-200"
+                          >
+                            <Printer className="h-3.5 w-3.5" strokeWidth={1.75} />
+                            <span>{t.sessionDetail.exportPdf}</span>
+                          </button>
+                        </div>
+
                         {/* 3 thẻ KPI nhỏ ngang hàng */}
                         <div className="grid grid-cols-3 gap-2.5">
-                          <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
-                            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                              Tỷ lệ muốn mua
+                          <div className="rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] p-3 dark:border-slate-700 dark:bg-[#141820]">
+                            <div className="text-[11px] font-medium text-[#6B7280] dark:text-slate-400">
+                              {t.sessionDetail.purchaseIntent}
                             </div>
-                            <div className="mt-1 text-xl font-bold text-indigo-700 dark:text-indigo-300">
+                            <div className="mt-1 text-xl font-bold text-[#0F5146] dark:text-emerald-400">
                               {report.purchase_intent_rate}%
                             </div>
                           </div>
 
-                          <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
-                            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Phân bổ</div>
-                            <div className="mt-1 text-sm font-bold text-slate-900 dark:text-white">
-                              {report.decision_breakdown.buy} / {report.decision_breakdown.consider} /{" "}
-                              {report.decision_breakdown.not_buy}
+                          <div className="rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] p-3 dark:border-slate-700 dark:bg-[#141820]">
+                            <div className="text-[11px] font-medium text-[#6B7280] dark:text-slate-400">
+                              {t.sessionDetail.distribution}
                             </div>
-                            <div className="mt-0.5 text-[10px] text-slate-400">Mua / Cân nhắc / Không</div>
+                            <div className="mt-1 text-sm font-bold text-[#111827] dark:text-white">
+                              {buyCount} / {considerCount} / {notBuyCount}
+                            </div>
+                            <div className="mt-0.5 text-[10px] text-[#6B7280]">
+                              {t.common.buy} / {t.common.consider} / {t.common.notBuy}
+                            </div>
                           </div>
 
-                          <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
-                            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                              Sentiment chung
+                          <div className="rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] p-3 dark:border-slate-700 dark:bg-[#141820]">
+                            <div className="text-[11px] font-medium text-[#6B7280] dark:text-slate-400">
+                              {t.sessionDetail.sentiment}
                             </div>
                             <div className="mt-1.5">
                               <span
                                 className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
-                                  SENTIMENT_BADGE[report.overall_sentiment].className
+                                  sentimentBadgeMap[report.overall_sentiment].className
                                 }`}
                               >
-                                {SENTIMENT_BADGE[report.overall_sentiment].label}
+                                {sentimentBadgeMap[report.overall_sentiment].label}
                               </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Biểu đồ tỷ lệ Mua / Cân nhắc / Không mua */}
+                        <div className="space-y-3 rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] p-3.5 dark:border-slate-700 dark:bg-[#141820]">
+                          <div className="flex items-center justify-between text-xs font-semibold text-[#111827] dark:text-slate-200">
+                            <span>
+                              {t.sessionDetail.decisionChart} ({totalDecisions} {t.sessionDetail.votesUnit})
+                            </span>
+                          </div>
+
+                          {/* Thanh tỷ lệ gộp */}
+                          <div className="flex h-3 w-full overflow-hidden rounded-full bg-[#E5E7EB] dark:bg-slate-700">
+                            {buyPct > 0 && (
+                              <div
+                                className="h-full bg-[#15803D] transition-all duration-300"
+                                style={{ width: `${buyPct}%` }}
+                                title={`${t.common.buy}: ${buyPct}%`}
+                              />
+                            )}
+                            {considerPct > 0 && (
+                              <div
+                                className="h-full bg-[#D97706] transition-all duration-300"
+                                style={{ width: `${considerPct}%` }}
+                                title={`${t.common.consider}: ${considerPct}%`}
+                              />
+                            )}
+                            {notBuyPct > 0 && (
+                              <div
+                                className="h-full bg-[#B91C1C] transition-all duration-300"
+                                style={{ width: `${notBuyPct}%` }}
+                                title={`${t.common.notBuy}: ${notBuyPct}%`}
+                              />
+                            )}
+                          </div>
+
+                          {/* 3 thanh chi tiết */}
+                          <div className="space-y-2 text-[11px]">
+                            <div className="space-y-1">
+                              <div className="flex justify-between font-medium text-[#15803D] dark:text-emerald-300">
+                                <span>{t.common.buy}</span>
+                                <span>
+                                  {buyCount} ({buyPct}%)
+                                </span>
+                              </div>
+                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#ECFDF5] dark:bg-slate-700">
+                                <div className="h-full rounded-full bg-[#15803D]" style={{ width: `${buyPct}%` }} />
+                              </div>
+                            </div>
+
+                            <div className="space-y-1">
+                              <div className="flex justify-between font-medium text-[#B45309] dark:text-amber-300">
+                                <span>{t.common.consider}</span>
+                                <span>
+                                  {considerCount} ({considerPct}%)
+                                </span>
+                              </div>
+                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#FFFBEB] dark:bg-slate-700">
+                                <div className="h-full rounded-full bg-[#D97706]" style={{ width: `${considerPct}%` }} />
+                              </div>
+                            </div>
+
+                            <div className="space-y-1">
+                              <div className="flex justify-between font-medium text-[#B91C1C] dark:text-red-300">
+                                <span>{t.common.notBuy}</span>
+                                <span>
+                                  {notBuyCount} ({notBuyPct}%)
+                                </span>
+                              </div>
+                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#FEF2F2] dark:bg-slate-700">
+                                <div className="h-full rounded-full bg-[#B91C1C]" style={{ width: `${notBuyPct}%` }} />
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -894,7 +1067,7 @@ export default function SessionDetailPage() {
                               {report.pros.map((item, idx) => (
                                 <li
                                   key={idx}
-                                  className="space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/30 p-3 dark:border-slate-700 dark:bg-slate-800/40"
+                                  className="space-y-2 rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] p-3 dark:border-slate-700 dark:bg-slate-800/40"
                                 >
                                   <div className="flex items-start gap-2 text-xs leading-relaxed text-slate-700 dark:text-slate-200">
                                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
@@ -907,7 +1080,7 @@ export default function SessionDetailPage() {
                                           key={String(cid)}
                                           type="button"
                                           onClick={() => handleJumpToCitation(cid)}
-                                          className="rounded-md border border-indigo-200 bg-white px-2 py-0.5 text-[11px] font-medium text-indigo-700 transition hover:border-indigo-600 hover:bg-indigo-600 hover:text-white dark:border-slate-600 dark:bg-slate-800 dark:text-indigo-300 dark:hover:bg-indigo-600 dark:hover:text-white"
+                                          className="rounded-md border border-[#E5E7EB] bg-white px-2 py-0.5 text-[11px] font-medium text-[#0F5146] transition hover:border-[#0F5146] hover:bg-[#0F5146] hover:text-white dark:border-slate-600 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-[#0F5146] dark:hover:text-white"
                                         >
                                           Trích dẫn #{cid}
                                         </button>
@@ -932,7 +1105,7 @@ export default function SessionDetailPage() {
                               {report.cons.map((item, idx) => (
                                 <li
                                   key={idx}
-                                  className="space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/30 p-3 dark:border-slate-700 dark:bg-slate-800/40"
+                                  className="space-y-2 rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] p-3 dark:border-slate-700 dark:bg-slate-800/40"
                                 >
                                   <div className="flex items-start gap-2 text-xs leading-relaxed text-slate-700 dark:text-slate-200">
                                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
@@ -945,7 +1118,7 @@ export default function SessionDetailPage() {
                                           key={String(cid)}
                                           type="button"
                                           onClick={() => handleJumpToCitation(cid)}
-                                          className="rounded-md border border-indigo-200 bg-white px-2 py-0.5 text-[11px] font-medium text-indigo-700 transition hover:border-indigo-600 hover:bg-indigo-600 hover:text-white dark:border-slate-600 dark:bg-slate-800 dark:text-indigo-300 dark:hover:bg-indigo-600 dark:hover:text-white"
+                                          className="rounded-md border border-[#E5E7EB] bg-white px-2 py-0.5 text-[11px] font-medium text-[#0F5146] transition hover:border-[#0F5146] hover:bg-[#0F5146] hover:text-white dark:border-slate-600 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-[#0F5146] dark:hover:text-white"
                                         >
                                           Trích dẫn #{cid}
                                         </button>
@@ -957,19 +1130,76 @@ export default function SessionDetailPage() {
                             </ul>
                           )}
                         </div>
+
+                        {/* Gợi ý từ AI (Actionable Fix-It) */}
+                        <div className="space-y-2.5">
+                          <div className="flex items-center gap-1.5">
+                            <Sparkles className="h-3.5 w-3.5 text-[#0F5146] dark:text-emerald-400" strokeWidth={1.75} />
+                            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] dark:text-slate-400">
+                              {t.sessionDetail.fixItHeading} ({recommendedFixes.length})
+                            </h3>
+                          </div>
+                          {recommendedFixes.length === 0 ? (
+                            <p className="text-xs text-[#6B7280]">{t.sessionDetail.noFixIt}</p>
+                          ) : (
+                            <ul className="space-y-3">
+                              {recommendedFixes.map((fix, idx) => (
+                                <li
+                                  key={idx}
+                                  className="space-y-2 rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] p-3.5 dark:border-slate-700 dark:bg-[#141820]"
+                                >
+                                  <div className="text-xs font-bold text-[#111827] dark:text-white">{fix.title}</div>
+
+                                  {(fix.new_price || fix.new_message) && (
+                                    <div className="flex flex-wrap gap-1.5 text-[11px]">
+                                      {fix.new_price && (
+                                        <span className="rounded-md border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-0.5 font-semibold text-[#15803D] dark:border-emerald-500/30 dark:bg-emerald-950/50 dark:text-emerald-300">
+                                          {t.sessionDetail.newPrice}: {fix.new_price}
+                                        </span>
+                                      )}
+                                      {fix.new_message && (
+                                        <span className="rounded-md border border-[#E5E7EB] bg-white px-2 py-0.5 font-medium text-[#374151] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                          {t.sessionDetail.newMessage}: &ldquo;{fix.new_message}&rdquo;
+                                        </span>
+                                      )}
+                                    </div>
+                                  )}
+
+                                  <p className="text-xs leading-relaxed text-[#374151] dark:text-slate-300">
+                                    {fix.reason}
+                                  </p>
+
+                                  <div className="pt-1 print:hidden">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRetestWithFix(fix)}
+                                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F5146] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#0B3D35]"
+                                    >
+                                      <span>{t.sessionDetail.retestBtn}</span>
+                                      <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                    </button>
+                                  </div>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
                       </div>
-                    )}
+                      );
+                    })()}
 
                     {!report && !isLoadingReport && session.status !== "running" && session.status !== "stopped_budget" && (
-                      <div className="rounded-xl border border-dashed border-indigo-200 bg-indigo-50/40 p-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400">
+                      <div className="rounded-xl border border-dashed border-[#E5E7EB] bg-[#FAF9F6] p-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400">
                         Chưa có báo cáo cho phiên này.
                       </div>
                     )}
                   </div>
+                ) : activeTab === "aggregate" && campaign ? (
+                  <AggregateReportPanel campaignId={campaign.id} personaCount={campaign.persona_ids.length} />
                 ) : (
                   /* Tab 2: Chi tiết phiên & Token */
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between rounded-xl border border-indigo-100 bg-indigo-50/50 p-3 text-xs dark:border-slate-700 dark:bg-slate-800/60">
+                    <div className="flex items-center justify-between rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] p-3 text-xs dark:border-slate-700 dark:bg-slate-800/60">
                       <span className="font-medium text-slate-600 dark:text-slate-300">Tổng token tiêu thụ</span>
                       <span className="font-bold text-slate-900 dark:text-white">
                         {session.token_used.toLocaleString("vi-VN")} /{" "}
@@ -978,17 +1208,17 @@ export default function SessionDetailPage() {
                     </div>
 
                     {messages.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-indigo-200 p-6 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                      <div className="rounded-xl border border-dashed border-[#E5E7EB] p-6 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
                         Chưa có log lượt chạy nào.
                       </div>
                     ) : (
-                      <ul className="divide-y divide-indigo-100 rounded-xl border border-indigo-100 dark:divide-slate-800 dark:border-slate-800">
+                      <ul className="divide-y divide-[#E5E7EB] rounded-xl border border-[#E5E7EB] dark:divide-slate-800 dark:border-slate-800">
                         {messages.map((msg) => (
                           <li key={String(msg.id)}>
                             <button
                               type="button"
                               onClick={() => handleJumpToCitation(msg.id)}
-                              className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs transition hover:bg-indigo-50/60 dark:hover:bg-slate-800/60"
+                              className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs transition hover:bg-[#FAF9F6] dark:hover:bg-slate-800/60"
                             >
                               <span className="font-medium text-slate-800 dark:text-slate-200">
                                 Vòng {msg.round_number} - {msg.persona_name}
@@ -998,7 +1228,7 @@ export default function SessionDetailPage() {
                                   className={`rounded px-1.5 py-0.5 font-medium ${
                                     msg.retry_count > 0
                                       ? "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
-                                      : "bg-indigo-50 text-indigo-700 dark:bg-slate-800 dark:text-slate-300"
+                                      : "bg-[#F0F7F5] text-[#0F5146] dark:bg-slate-800 dark:text-slate-300"
                                   }`}
                                 >
                                   Retry: {msg.retry_count} lần

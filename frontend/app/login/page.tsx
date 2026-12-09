@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2, LogIn, ShieldCheck, Sparkles, UserCheck } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
+import { LanguageSwitcher, useLanguage } from "@/components/LanguageContext";
 import { ThemeToggleButton } from "@/components/ThemeProvider";
 
 const INPUT_CLASS =
-  "w-full rounded-lg border border-indigo-200/80 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400";
+  "w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0F5146] focus:outline-none focus:ring-2 focus:ring-[#0F5146]/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:border-slate-700 dark:text-slate-300";
 
 function safeNextPath(raw: string | null, defaultPath: string): string {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
@@ -21,6 +22,7 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { login } = useAuth();
+  const { t } = useLanguage();
 
   const justRegistered = searchParams.get("registered") === "1";
   const initialEmail = searchParams.get("email") || "";
@@ -74,21 +76,22 @@ function LoginForm() {
   const busy = isSubmitting || quickRoleLoading !== null;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f8f7ff] text-slate-900 dark:bg-[#090d1a] dark:text-slate-100">
+    <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-slate-900 dark:bg-[#0E1116] dark:text-slate-100">
       <header className="flex items-center justify-between px-4 py-4 sm:px-6">
         <Link
           href="/"
-          className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+          className="text-xs font-semibold text-[#0F5146] hover:underline dark:text-emerald-400"
         >
-          ← Trang giới thiệu
+          {t.login.backHome}
         </Link>
         <div className="flex items-center gap-2.5">
           <Link
             href="/guide"
-            className="text-xs font-medium text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-400"
+            className="text-xs font-medium text-[#374151] hover:text-[#0F5146] dark:text-slate-300 dark:hover:text-emerald-400"
           >
-            Hướng dẫn Pilot
+            {t.nav.guide}
           </Link>
+          <LanguageSwitcher />
           <ThemeToggleButton />
         </div>
       </header>
@@ -97,19 +100,17 @@ function LoginForm() {
         <div className="w-full max-w-md space-y-6">
           {/* Brand */}
           <div className="flex flex-col items-center text-center">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/25">
-              <Sparkles className="h-5 w-5" />
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0F5146] text-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+              <Sparkles className="h-5 w-5" strokeWidth={1.75} />
             </span>
-            <h1 className="mt-3 text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Đăng nhập MockAudience
+            <h1 className="font-editorial mt-3 text-2xl font-semibold tracking-tight text-[#111827] dark:text-white">
+              {t.login.title}
             </h1>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Nền tảng Focus Group khách hàng ảo AI cho Marketer &amp; Product Team
-            </p>
+            <p className="mt-1 text-xs text-[#6B7280] dark:text-slate-400">{t.login.subtitle}</p>
           </div>
 
           {/* Form Card */}
-          <section className="space-y-5 rounded-2xl border border-indigo-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <section className="space-y-5 rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#141820]">
             {justRegistered && (
               <div
                 role="status"
@@ -157,7 +158,7 @@ function LoginForm() {
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-[#0F5146] dark:border-slate-700 dark:text-slate-300"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -177,59 +178,57 @@ function LoginForm() {
               <button
                 type="submit"
                 disabled={busy}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:from-indigo-500 hover:to-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F5146] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:bg-[#0B3D35] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
-                <span>{isSubmitting ? "Đang đăng nhập..." : "Đăng nhập"}</span>
+                {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} /> : <LogIn className="h-4 w-4" strokeWidth={1.75} />}
+                <span>{isSubmitting ? t.login.submittingBtn : t.login.submitBtn}</span>
               </button>
             </form>
 
             {/* 2 nút đăng nhập nhanh JWT thật */}
-            <div className="space-y-2.5 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3.5 text-xs dark:border-indigo-500/20 dark:bg-indigo-950/30">
+            <div className="space-y-2.5 rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] p-3.5 text-xs dark:border-slate-700 dark:bg-slate-900">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-indigo-950 dark:text-indigo-200">
-                  Đăng nhập nhanh 1-click (JWT thật)
-                </span>
-                <span className="font-mono text-[10px] text-indigo-600 dark:text-indigo-400">demo1234</span>
+                <span className="font-semibold text-[#111827] dark:text-slate-100">{t.login.quickTitle}</span>
+                <span className="font-mono text-[10px] text-[#0F5146] dark:text-emerald-400">demo1234</span>
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => void handleQuickLogin("marketer")}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 transition hover:border-indigo-400 hover:bg-indigo-50 disabled:opacity-60 dark:border-indigo-500/40 dark:bg-slate-800 dark:text-indigo-300 dark:hover:bg-slate-700"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#111827] transition hover:border-[#0F5146] hover:bg-[#F0F7F5] disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
                 >
                   {quickRoleLoading === "marketer" ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
                   ) : (
-                    <UserCheck className="h-3.5 w-3.5" />
+                    <UserCheck className="h-3.5 w-3.5 text-[#0F5146] dark:text-emerald-400" strokeWidth={1.75} />
                   )}
-                  <span>Đăng nhập nhanh: Marketer</span>
+                  <span>{t.login.quickMarketer}</span>
                 </button>
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => void handleQuickLogin("admin")}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-violet-200 bg-violet-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-violet-500 disabled:opacity-60 dark:border-violet-500/40 dark:bg-violet-700 dark:hover:bg-violet-600"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0F5146] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#0B3D35] disabled:opacity-60"
                 >
                   {quickRoleLoading === "admin" ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
                   ) : (
-                    <ShieldCheck className="h-3.5 w-3.5" />
+                    <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} />
                   )}
-                  <span>Đăng nhập nhanh: Admin</span>
+                  <span>{t.login.quickAdmin}</span>
                 </button>
               </div>
-              <div className="flex flex-wrap justify-between gap-1 text-[10px] text-slate-500 dark:text-slate-400">
+              <div className="flex flex-wrap justify-between gap-1 text-[10px] text-[#6B7280] dark:text-slate-400">
                 <span>marketer@example.test</span>
                 <span>admin@example.test</span>
               </div>
             </div>
 
-            <div className="border-t border-indigo-100/80 pt-4 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-              Chưa có tài khoản?{" "}
-              <Link href="/register" className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
-                Đăng ký ngay
+            <div className="border-t border-[#E5E7EB] pt-4 text-center text-xs text-[#6B7280] dark:border-slate-800 dark:text-slate-400">
+              {t.login.noAccount}{" "}
+              <Link href="/register" className="font-semibold text-[#0F5146] hover:underline dark:text-emerald-400">
+                {t.login.registerNow}
               </Link>
             </div>
           </section>
@@ -247,8 +246,8 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#f8f7ff] text-sm text-slate-500 dark:bg-[#090d1a] dark:text-slate-400">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
+        <div className="flex min-h-screen items-center justify-center bg-[#FAF9F6] text-sm text-slate-500 dark:bg-[#0E1116] dark:text-slate-400">
+          <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F5146]" />
           <span>Đang tải...</span>
         </div>
       }

@@ -44,12 +44,14 @@ def _pop_pending_interject(session_id: int) -> str | None:
 
 
 def _initial_state(session_id: int) -> FocusGroupState:
-    """Tải dữ liệu đã lưu (bao gồm message cũ nếu resume) và giữ đúng thứ tự persona_ids."""
+    """Tải dữ liệu đã lưu (bao gồm message cũ nếu resume) và giữ đúng thứ tự persona_ids của phiên."""
     with transaction() as conn:
         row = (
             conn.execute(
                 text("""
-            SELECT s.rounds, s.estimated_tokens, s.token_used, s.pending_interject, c.*
+            SELECT s.rounds, s.estimated_tokens, s.token_used, s.pending_interject,
+                   COALESCE(s.persona_ids, c.persona_ids) AS effective_persona_ids,
+                   c.*
             FROM public.sessions s
             JOIN public.campaigns c ON c.id = s.campaign_id WHERE s.id = :id
         """),
@@ -59,19 +61,22 @@ def _initial_state(session_id: int) -> FocusGroupState:
             .one()
         )
         campaign = dict(row)
+        # Ưu tiên danh sách nhóm con (3–5 Persona) của Session nếu chạy theo batch; fallback về Campaign.
+        session_persona_ids = list(row["effective_persona_ids"])
+        campaign["persona_ids"] = session_persona_ids
         speakers = (
             conn.execute(
                 text("""
             SELECT p.* FROM unnest(CAST(:ids AS integer[])) WITH ORDINALITY AS chosen(id, pos)
             JOIN public.personas p ON p.id = chosen.id ORDER BY chosen.pos
         """),
-                {"ids": campaign["persona_ids"]},
+                {"ids": session_persona_ids},
             )
             .mappings()
             .all()
         )
-        if len(speakers) != len(campaign["persona_ids"]):
-            raise ValueError("Campaign tham chiếu tới Persona không còn tồn tại.")
+        if len(speakers) != len(session_persona_ids):
+            raise ValueError("Phiên tham chiếu tới Persona không còn tồn tại.")
 
         existing_msgs = [msg.model_dump() for msg in messages_for_session(conn, session_id)]
         initial_interject = (row.get("pending_interject") or "").strip() or None
@@ -144,8 +149,9 @@ def _record_progress(session_id: int, tokens: int = 0, message: dict | None = No
 
 
 def _run_turns(session_id: int, state: FocusGroupState) -> None:
-    """Stream theo node để ghi cả token retry chưa tạo ra Message."""
+    """Stream theo node để ghi cả token retry và toàn bộ message trong mỗi vòng song song."""
     initial_tokens = int(state.get("token_used", 0) or 0)
+    recorded_count = len(state.get("messages") or [])
     graph_delta = 0
     accounted = 0
     # Mỗi lượt có moderator + persona và tối đa ba retry. Default recursion_limit
@@ -165,9 +171,21 @@ def _run_turns(session_id: int, state: FocusGroupState) -> None:
                 # Callback gồm cả judge lớp 2. Graph của TV1 cũng trả usage từ raw
                 # message; lấy max để tránh đếm hai lần cùng response của Persona.
                 total = max(graph_delta, usage.total)
-                messages = update.get("messages")
-                running = _record_progress(session_id, total - accounted, messages[-1] if messages else None)
-                accounted = total
+                messages = update.get("messages") or []
+                new_messages = messages[recorded_count:]
+                recorded_count = max(recorded_count, len(messages))
+                if new_messages:
+                    running = True
+                    for msg in new_messages[:-1]:
+                        running = _record_progress(session_id, 0, msg)
+                        if not running:
+                            break
+                    if running:
+                        running = _record_progress(session_id, total - accounted, new_messages[-1])
+                        accounted = total
+                else:
+                    running = _record_progress(session_id, total - accounted, None)
+                    accounted = total
                 if not running:
                     break
         finally:

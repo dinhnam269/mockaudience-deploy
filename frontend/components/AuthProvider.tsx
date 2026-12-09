@@ -29,7 +29,7 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
-const PUBLIC_ROUTES = new Set(["/", "/guide", "/login", "/register"]);
+const PUBLIC_ROUTES = new Set(["/", "/examples", "/guide", "/login", "/register"]);
 const AUTH_ONLY_ROUTES = new Set(["/login", "/register"]);
 const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK === "true";
 
@@ -148,8 +148,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return (
     <AuthContext.Provider value={value}>
       {shouldGate ? (
-        <div className="flex min-h-screen items-center justify-center bg-[#f8f7ff] text-sm text-slate-500 dark:bg-[#090d1a] dark:text-slate-400">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600 dark:text-indigo-400" />
+        <div className="flex min-h-screen items-center justify-center bg-[#FAF9F6] text-sm text-slate-500 dark:bg-[#0E1116] dark:text-slate-400">
+          <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F5146] dark:border-slate-700 dark:text-slate-300" />
           <span>Đang kiểm tra phiên đăng nhập...</span>
         </div>
       ) : (

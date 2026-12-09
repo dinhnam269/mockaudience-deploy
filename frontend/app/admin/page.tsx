@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/components/AuthProvider";
+import { useLanguage } from "@/components/LanguageContext";
 import {
   ApiError,
   approveAdminPersona,
@@ -34,6 +35,7 @@ type AdminTab = "personas" | "metrics" | "quotas";
 
 export default function AdminDashboardPage() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<AdminTab>("personas");
 
   const [pendingPersonas, setPendingPersonas] = useState<PersonaRead[]>([]);
@@ -131,7 +133,7 @@ export default function AdminDashboardPage() {
     <AppShell breadcrumb="Quản trị hệ thống (Admin)" currentStep={1}>
       {forbiddenError ? (
         <div className="mx-auto max-w-xl py-10">
-          <section className="rounded-2xl border border-rose-200 bg-white p-8 text-center shadow-sm dark:border-rose-500/30 dark:bg-slate-900">
+          <section className="rounded-2xl border border-rose-200 bg-white p-8 text-center shadow-sm dark:border-rose-500/30 dark:bg-[#141820]">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
               <ShieldAlert className="h-6 w-6" />
             </div>
@@ -140,13 +142,13 @@ export default function AdminDashboardPage() {
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href="/personas"
-                className="rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-xs font-semibold text-white transition hover:from-indigo-500 hover:to-violet-500"
+                className="rounded-xl bg-[#0F5146] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0B3D35]"
               >
                 Quay về Workspace Marketer
               </Link>
               <Link
                 href="/login"
-                className="rounded-xl border border-indigo-200 px-4 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 dark:border-slate-700 dark:text-indigo-300 dark:hover:bg-slate-800"
+                className="rounded-xl border border-[#E5E7EB] px-4 py-2 text-xs font-semibold text-[#0F5146] hover:bg-[#F0F7F5] dark:border-slate-700 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
               >
                 Đổi tài khoản Admin
               </Link>
@@ -157,61 +159,63 @@ export default function AdminDashboardPage() {
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-                Admin Dashboard — Quản trị MockAudience
+              <h1 className="font-editorial text-2xl font-semibold tracking-tight text-[#111827] dark:text-white">
+                {t.admin.title}
               </h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                Duyệt Persona, theo dõi chi phí Token / Latency / Guardrails và điều chỉnh hạn mức người dùng.
-              </p>
+              <p className="text-sm text-[#6B7280] dark:text-slate-400">{t.admin.subtitle}</p>
             </div>
             <button
               type="button"
               onClick={() => void fetchAllAdminData()}
               disabled={isLoading}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-white px-3.5 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-indigo-300 dark:hover:bg-slate-700"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F5146] transition hover:bg-[#F0F7F5] disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
-              <span>Làm mới số liệu</span>
+              <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} strokeWidth={1.75} />
+              <span>{t.admin.refreshBtn}</span>
             </button>
           </div>
 
           {/* 3 Tabs */}
-          <div className="flex flex-wrap gap-2 border-b border-indigo-100 pb-3 dark:border-slate-800">
+          <div className="flex flex-wrap gap-2 border-b border-[#E5E7EB] pb-3 dark:border-slate-800">
             <button
               type="button"
               onClick={() => setActiveTab("personas")}
               className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
                 activeTab === "personas"
-                  ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-xs"
-                  : "border border-indigo-100 bg-white text-slate-600 hover:bg-indigo-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                  ? "bg-[#0F5146] text-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+                  : "border border-[#E5E7EB] bg-white text-[#374151] hover:bg-[#F0F7F5] dark:border-slate-800 dark:bg-[#141820] dark:text-slate-300 dark:hover:bg-slate-800"
               }`}
             >
-              <UserCheck className="h-4 w-4" />
-              <span>Duyệt Persona ({pendingPersonas.length})</span>
+              <UserCheck className="h-4 w-4" strokeWidth={1.75} />
+              <span>
+                {t.admin.tabPersonas} ({pendingPersonas.length})
+              </span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("metrics")}
               className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
                 activeTab === "metrics"
-                  ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-xs"
-                  : "border border-indigo-100 bg-white text-slate-600 hover:bg-indigo-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                  ? "bg-[#0F5146] text-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+                  : "border border-[#E5E7EB] bg-white text-[#374151] hover:bg-[#F0F7F5] dark:border-slate-800 dark:bg-[#141820] dark:text-slate-300 dark:hover:bg-slate-800"
               }`}
             >
-              <Activity className="h-4 w-4" />
-              <span>Giám sát Token Cost / Latency / Guardrails</span>
+              <Activity className="h-4 w-4" strokeWidth={1.75} />
+              <span>{t.admin.tabMetrics}</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("quotas")}
               className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
                 activeTab === "quotas"
-                  ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-xs"
-                  : "border border-indigo-100 bg-white text-slate-600 hover:bg-indigo-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                  ? "bg-[#0F5146] text-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+                  : "border border-[#E5E7EB] bg-white text-[#374151] hover:bg-[#F0F7F5] dark:border-slate-800 dark:bg-[#141820] dark:text-slate-300 dark:hover:bg-slate-800"
               }`}
             >
-              <Sliders className="h-4 w-4" />
-              <span>Đặt token_quota ({users.length})</span>
+              <Sliders className="h-4 w-4" strokeWidth={1.75} />
+              <span>
+                {t.admin.tabQuotas} ({users.length})
+              </span>
             </button>
           </div>
 
@@ -230,8 +234,8 @@ export default function AdminDashboardPage() {
           )}
 
           {isLoading ? (
-            <div className="flex items-center justify-center rounded-2xl border border-indigo-100 bg-white p-12 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
-              <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
+            <div className="flex items-center justify-center rounded-2xl border border-[#E5E7EB] bg-white p-12 text-sm text-slate-500 dark:border-slate-800 dark:bg-[#141820] dark:text-slate-400">
+              <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F5146]" />
               <span>Đang tải bảng điều khiển Admin...</span>
             </div>
           ) : (
@@ -240,7 +244,7 @@ export default function AdminDashboardPage() {
               {activeTab === "personas" && (
                 <section className="space-y-4">
                   {pendingPersonas.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-indigo-200 bg-white p-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+                    <div className="rounded-2xl border border-dashed border-[#E5E7EB] bg-white p-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-[#141820] dark:text-slate-400">
                       Không có Persona bản nháp nào đang chờ duyệt.
                     </div>
                   ) : (
@@ -248,7 +252,7 @@ export default function AdminDashboardPage() {
                       {pendingPersonas.map((p) => (
                         <article
                           key={String(p.id)}
-                          className="flex flex-col justify-between rounded-2xl border border-indigo-100 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+                          className="flex flex-col justify-between rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-slate-800 dark:bg-[#141820]"
                         >
                           <div>
                             <div className="flex items-start justify-between gap-2">
@@ -264,7 +268,7 @@ export default function AdminDashboardPage() {
                             </div>
 
                             <div className="mt-2 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                              <MapPin className="h-3.5 w-3.5 text-indigo-500" />
+                              <MapPin className="h-3.5 w-3.5 text-[#0F5146]" />
                               <span>
                                 {p.zone} • {p.region} • Thu nhập: {p.income_level}
                               </span>
@@ -278,7 +282,7 @@ export default function AdminDashboardPage() {
                               {p.pain_points.map((pt, idx) => (
                                 <span
                                   key={idx}
-                                  className="rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
+                                  className="rounded-md bg-[#F0F7F5] dark:bg-slate-800 px-2 py-0.5 text-[11px] text-[#0F5146] dark:border-slate-700 dark:text-slate-300"
                                 >
                                   {pt}
                                 </span>
@@ -286,12 +290,12 @@ export default function AdminDashboardPage() {
                             </div>
                           </div>
 
-                          <div className="mt-4 flex justify-end border-t border-indigo-50 pt-3 dark:border-slate-800">
+                          <div className="mt-4 flex justify-end border-t border-[#E5E7EB] pt-3 dark:border-slate-800">
                             <button
                               type="button"
                               onClick={() => void handleApprovePersona(p.id)}
                               disabled={approvingId === String(p.id)}
-                              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:from-indigo-500 hover:to-violet-500 disabled:opacity-60"
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F5146] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#0B3D35] disabled:opacity-60"
                             >
                               {approvingId === String(p.id) ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -312,22 +316,22 @@ export default function AdminDashboardPage() {
               {activeTab === "metrics" && metrics && (
                 <section className="space-y-5">
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <div className="rounded-2xl border border-indigo-100 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                    <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-slate-800 dark:bg-[#141820]">
                       <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-                        <Coins className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                        <Coins className="h-4 w-4 text-[#0F5146] dark:border-slate-700 dark:text-slate-300" />
                         <span>Tổng Token &amp; Chi phí</span>
                       </div>
                       <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
                         {metrics.total_tokens_used.toLocaleString("vi-VN")}
                       </div>
-                      <div className="mt-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                      <div className="mt-1 text-xs font-semibold text-[#0F5146] dark:border-slate-700 dark:text-slate-300">
                         ~${metrics.estimated_total_cost_usd.toFixed(4)} USD
                       </div>
                     </div>
 
-                    <div className="rounded-2xl border border-violet-100 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                    <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-slate-800 dark:bg-[#141820]">
                       <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-                        <Gauge className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+                        <Gauge className="h-4 w-4 text-[#0F5146] dark:border-slate-700 dark:text-slate-300" />
                         <span>Latency TB mỗi lượt</span>
                       </div>
                       <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
@@ -338,7 +342,7 @@ export default function AdminDashboardPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                    <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-slate-800 dark:bg-[#141820]">
                       <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
                         <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                         <span>Guardrails Pass Rate</span>
@@ -351,9 +355,9 @@ export default function AdminDashboardPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-2xl border border-indigo-100 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                    <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-slate-800 dark:bg-[#141820]">
                       <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-                        <Activity className="h-4 w-4 text-fuchsia-600 dark:text-fuchsia-400" />
+                        <Activity className="h-4 w-4 text-[#0F5146] dark:border-slate-700 dark:text-slate-300" />
                         <span>Phiên &amp; Chiến dịch</span>
                       </div>
                       <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
@@ -365,7 +369,7 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-2xl border border-indigo-100 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                  <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-slate-800 dark:bg-[#141820]">
                     <h2 className="text-sm font-bold text-slate-900 dark:text-white">Tóm tắt sức khỏe hệ thống</h2>
                     <div className="mt-4 space-y-3">
                       <div>
@@ -375,7 +379,7 @@ export default function AdminDashboardPage() {
                             {metrics.guardrail_pass_rate}%
                           </span>
                         </div>
-                        <div className="h-2 overflow-hidden rounded-full bg-indigo-100 dark:bg-slate-800">
+                        <div className="h-2 overflow-hidden rounded-full bg-[#F0F7F5] dark:bg-slate-800">
                           <div
                             className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500"
                             style={{ width: `${Math.min(100, metrics.guardrail_pass_rate)}%` }}
@@ -392,9 +396,9 @@ export default function AdminDashboardPage() {
                             %
                           </span>
                         </div>
-                        <div className="h-2 overflow-hidden rounded-full bg-indigo-100 dark:bg-slate-800">
+                        <div className="h-2 overflow-hidden rounded-full bg-[#F0F7F5] dark:bg-slate-800">
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-violet-600"
+                            className="h-full rounded-full bg-[#0F5146]"
                             style={{
                               width: `${
                                 metrics.total_sessions > 0
@@ -412,10 +416,10 @@ export default function AdminDashboardPage() {
 
               {/* TAB 3: Đặt token_quota */}
               {activeTab === "quotas" && (
-                <section className="overflow-hidden rounded-2xl border border-indigo-100 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <section className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-slate-800 dark:bg-[#141820]">
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
-                      <thead className="border-b border-indigo-100 bg-indigo-50/70 text-[11px] font-semibold uppercase tracking-wider text-indigo-900 dark:border-slate-800 dark:bg-slate-800/70 dark:text-indigo-200">
+                      <thead className="border-b border-[#E5E7EB] bg-[#F0F7F5] text-[11px] font-semibold uppercase tracking-wider text-[#0F5146] dark:border-slate-800 dark:bg-slate-800/70 dark:border-slate-700 dark:text-slate-300">
                         <tr>
                           <th className="px-4 py-3">Tài khoản</th>
                           <th className="px-4 py-3">Vai trò</th>
@@ -424,13 +428,13 @@ export default function AdminDashboardPage() {
                           <th className="px-4 py-3 text-right">Thao tác</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-indigo-50 dark:divide-slate-800">
+                      <tbody className="divide-y divide-[#E5E7EB] dark:divide-slate-800">
                         {users.map((u) => {
                           const key = String(u.id);
                           const pct =
                             u.token_quota > 0 ? Math.min(100, Math.round((u.tokens_consumed / u.token_quota) * 100)) : 0;
                           return (
-                            <tr key={key} className="hover:bg-indigo-50/30 dark:hover:bg-slate-800/40">
+                            <tr key={key} className="hover:bg-[#FAF9F6] dark:hover:bg-slate-800/40">
                               <td className="px-4 py-3">
                                 <div className="font-semibold text-slate-900 dark:text-white">
                                   {u.full_name || "Chưa đặt tên"}
@@ -441,8 +445,8 @@ export default function AdminDashboardPage() {
                                 <span
                                   className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                                     u.role === "admin"
-                                      ? "bg-violet-100 text-violet-700 dark:bg-violet-900/60 dark:text-violet-300"
-                                      : "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300"
+                                      ? "bg-[#FAF9F6] dark:bg-slate-800 text-[#374151] dark:border-slate-700 dark:text-slate-300"
+                                      : "bg-[#F0F7F5] dark:bg-slate-800 text-[#0F5146] dark:border-slate-700 dark:text-slate-300"
                                   }`}
                                 >
                                   {u.role}
@@ -454,7 +458,7 @@ export default function AdminDashboardPage() {
                                 </div>
                                 <div className="mt-1 h-1.5 w-28 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                                   <div
-                                    className="h-full rounded-full bg-indigo-600"
+                                    className="h-full rounded-full bg-[#0F5146]"
                                     style={{ width: `${pct}%` }}
                                   />
                                 </div>
@@ -471,7 +475,7 @@ export default function AdminDashboardPage() {
                                       [key]: Number(e.target.value) || 0,
                                     }))
                                   }
-                                  className="w-36 rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:border-indigo-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                                  className="w-36 rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:border-[#0F5146] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                 />
                               </td>
                               <td className="px-4 py-3 text-right">
@@ -479,7 +483,7 @@ export default function AdminDashboardPage() {
                                   type="button"
                                   onClick={() => void handleSaveQuota(u.id)}
                                   disabled={savingUserId === key}
-                                  className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:from-indigo-500 hover:to-violet-500 disabled:opacity-60"
+                                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F5146] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#0B3D35] disabled:opacity-60"
                                 >
                                   {savingUserId === key && <Loader2 className="h-3 w-3 animate-spin" />}
                                   <span>Lưu Quota</span>

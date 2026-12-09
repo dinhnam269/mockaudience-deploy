@@ -6,11 +6,13 @@ gửi lại kèm Command(resume=...) khi user duyệt/từ chối hành động 
 """
 
 import io
+import json
 import logging
 from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from fastapi import Path as ApiPath
 from fastapi.responses import JSONResponse
 from langchain_core.exceptions import LangChainException
 from langgraph.types import Command
@@ -28,6 +30,7 @@ from src.models.schemas import (
     CampaignRead,
     ChatRequest,
     ChatResponse,
+    CompetitorInfo,
     InputSafetyError,
     PersonaCreate,
     PersonaGenerateRequest,
@@ -62,7 +65,7 @@ CampaignUpload = Annotated[
 
 
 def _input_safety_response(
-    field: Literal["description", "message", "document"],
+    field: Literal["description", "message", "document", "competitor_info"],
     detail: str = "Phát hiện nội dung chứa Prompt Injection",
 ) -> JSONResponse:
     # FE đọc field ở cấp gốc để đánh dấu đúng ô nhập.
@@ -126,6 +129,35 @@ def _read_campaign_document(document: UploadFile | None) -> str | None:
     return extracted or None
 
 
+def _parse_competitor_info(raw: str | None) -> tuple[CompetitorInfo | str | None, str | None]:
+    """Chuẩn hóa competitor_info từ multipart form (hỗ trợ cả JSON object lẫn chuỗi văn bản thuần).
+
+    Trả về cặp (giá_trị_lưu_DB, văn_bản_gộp_để_quét_Guardrails).
+    """
+    cleaned = (raw or "").strip()
+    if not cleaned:
+        return None, None
+
+    # Nếu client gửi JSON object (VD: '{"name": "Lock&Lock", "price": "350.000đ"}'), validate theo CompetitorInfo.
+    if cleaned.startswith("{"):
+        try:
+            parsed_json = json.loads(cleaned)
+        except json.JSONDecodeError as exc:
+            raise _invalid_campaign_field("competitor_info", "competitor_info dạng JSON không hợp lệ.") from exc
+        if not isinstance(parsed_json, dict):
+            raise _invalid_campaign_field("competitor_info", "competitor_info phải là object JSON hoặc chuỗi mô tả.")
+        try:
+            model = CompetitorInfo.model_validate(parsed_json)
+        except ValidationError as exc:
+            raise _invalid_campaign_field("competitor_info", "Thông tin đối thủ thiếu tên (name) hợp lệ.") from exc
+        safety_text = " ".join(
+            part.strip() for part in (model.name, model.price or "", model.highlights or "") if part and part.strip()
+        )
+        return model, safety_text
+
+    return cleaned, cleaned
+
+
 def _config(session_id: str) -> dict:
     return {"configurable": {"thread_id": session_id}}
 
@@ -145,9 +177,9 @@ def _to_chat_response(result: dict, session_id: str) -> ChatResponse:
     return ChatResponse(response=result.get("response", ""), analysis=analysis, session_id=session_id)
 
 
-@router.post("/chat", response_model=ChatResponse)
+@router.post("/chat", summary="Trò chuyện với AI Agent (hỗ trợ HITL)", response_model=ChatResponse)
 async def chat(request: ChatRequest) -> ChatResponse:
-    """Chat với AI agent. Nếu agent đang chờ human review, response chứa hướng dẫn resume."""
+    """Gửi tin nhắn tới AI Agent. Nếu agent dừng chờ phê duyệt hành động rủi ro, dùng session_id trả về để gọi /chat/resume."""
     try:
         result = await agent.ainvoke({"query": request.message}, config=_config(request.session_id))
         return _to_chat_response(result, request.session_id)
@@ -157,13 +189,13 @@ async def chat(request: ChatRequest) -> ChatResponse:
 
 
 class ResumeRequest(BaseModel):
-    session_id: str  # bắt buộc — lấy từ ChatResponse.session_id của /chat
-    resume: str  # "approve" | "reject"
+    session_id: str = Field(..., description="Mã thread/session trả về từ API /chat đang dừng chờ phê duyệt.")
+    resume: str = Field(..., description="Quyết định của người dùng cho hành động rủi ro: 'approve' hoặc 'reject'.")
 
 
-@router.post("/chat/resume", response_model=ChatResponse)
+@router.post("/chat/resume", summary="Tiếp tục phiên chat sau bước phê duyệt HITL", response_model=ChatResponse)
 async def chat_resume(request: ResumeRequest) -> ChatResponse:
-    """Resume sau HITL interrupt — phê duyệt hoặc từ chối hành động rủi ro."""
+    """Gửi quyết định phê duyệt ('approve') hoặc từ chối ('reject') để agent chạy tiếp từ điểm tạm dừng."""
     try:
         result = await agent.ainvoke(Command(resume=request.resume), config=_config(request.session_id))
         return _to_chat_response(result, request.session_id)
@@ -172,20 +204,21 @@ async def chat_resume(request: ResumeRequest) -> ChatResponse:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
-@router.get("/status")
+@router.get("/status", summary="Kiểm tra trạng thái sẵn sàng của LangGraph Agent")
 async def agent_status():
-    """Kiểm tra trạng thái agent."""
+    """Trả thông tin trạng thái hoạt động và phiên bản của AI Agent."""
     return {"status": "ready", "agent": "LangGraph Agent v2.0"}
 
 
 @router.post(
     "/personas/generate",
     tags=["Personas"],
+    summary="Dùng AI sinh hồ sơ Persona nháp từ mô tả ngắn",
     response_model=PersonaCreate,
     responses={400: _INPUT_SAFETY_400},
 )
 def generate_persona_draft(request: PersonaGenerateRequest) -> PersonaCreate | JSONResponse:
-    """Dùng Meta-Agent của TV1 để sinh hồ sơ nháp cho người dùng chỉnh sửa."""
+    """Gọi Meta-Agent sinh bản nháp Persona từ mô tả ngắn (chưa lưu DB, để người dùng chỉnh sửa trước khi lưu)."""
     try:
         # Áp giới hạn của schema chung lên nội dung đã bỏ khoảng trắng hai đầu.
         description = PersonaGenerateRequest(description=request.description.strip()).description
@@ -216,18 +249,29 @@ def generate_persona_draft(request: PersonaGenerateRequest) -> PersonaCreate | J
         raise HTTPException(status_code=502, detail="Chưa tạo được Persona. Vui lòng thử lại.") from exc
 
 
-@router.post("/personas", tags=["Personas"], response_model=PersonaRead, status_code=201)
+@router.post(
+    "/personas",
+    tags=["Personas"],
+    summary="Lưu Persona mới vào thư viện (trạng thái nháp)",
+    response_model=PersonaRead,
+    status_code=201,
+)
 def create_persona(request: PersonaCreate) -> PersonaRead:
-    """Lưu Persona đã chỉnh sửa dưới dạng bản nháp."""
+    """Lưu hồ sơ Persona đã kiểm tra/chỉnh sửa vào PostgreSQL dưới dạng bản nháp ('draft')."""
     try:
         return persona_store.save_draft(request)
     except (ArgumentError, OperationalError) as exc:
         raise HTTPException(status_code=503, detail="PostgreSQL tạm thời không khả dụng.") from exc
 
 
-@router.get("/personas", tags=["Personas"], response_model=list[PersonaRead])
+@router.get(
+    "/personas",
+    tags=["Personas"],
+    summary="Lấy danh sách toàn bộ Persona trong thư viện",
+    response_model=list[PersonaRead],
+)
 def get_personas() -> list[PersonaRead]:
-    """Đọc danh sách Persona mẫu và nháp cho giao diện demo G2."""
+    """Trả về tất cả Persona mẫu hệ thống ('published') và bản nháp ('draft') để chọn khi tạo chiến dịch."""
     try:
         return persona_store.list_personas()
     except (ArgumentError, OperationalError) as exc:
@@ -237,6 +281,7 @@ def get_personas() -> list[PersonaRead]:
 @router.post(
     "/campaigns",
     tags=["Campaigns"],
+    summary="Tạo chiến dịch sản phẩm mới",
     response_model=CampaignRead,
     status_code=201,
     responses={400: _INPUT_SAFETY_400},
@@ -253,33 +298,68 @@ def get_personas() -> list[PersonaRead]:
 )
 def create_campaign(
     actor: session_budget.Actor,
-    product_name: Annotated[CampaignText, Form(examples=["Bình giữ nhiệt 500 ml"])],
-    price: Annotated[CampaignText, Form(examples=["189000 đ"])],
-    message: Annotated[CampaignText, Form(examples=["Giữ nóng và lạnh suốt ngày"])],
+    product_name: Annotated[
+        CampaignText,
+        Form(examples=["Bình giữ nhiệt 500 ml"], description="Tên sản phẩm cần thử nghiệm (bắt buộc, không để trống)."),
+    ],
+    price: Annotated[
+        CampaignText,
+        Form(examples=["189000 đ"], description="Mức giá sản phẩm hiển thị cho Persona đánh giá (bắt buộc)."),
+    ],
+    message: Annotated[
+        CampaignText,
+        Form(
+            examples=["Giữ nóng và lạnh suốt ngày"],
+            description="Thông điệp quảng cáo chính cần kiểm thử (bắt buộc, qua lọc Guardrails).",
+        ),
+    ],
     persona_ids: Annotated[
         list[CampaignPersonaId],
-        Form(min_length=3, max_length=5, examples=[[1, 2, 3]], description="Lấy 3–5 ID từ GET /api/v1/personas."),
+        Form(
+            min_length=3,
+            max_length=5,
+            examples=[[1, 2, 3]],
+            description="Danh sách 3–5 ID Persona không trùng nhau (lấy từ GET /api/v1/personas).",
+        ),
     ],
     files: Annotated[
         list[CampaignUpload],
-        File(min_length=1, max_length=3, description="Chọn 1–3 ảnh JPG, JPEG hoặc PNG, mỗi ảnh tối đa 5 MiB."),
+        File(min_length=1, max_length=3, description="Chọn 1–3 ảnh sản phẩm (.jpg, .jpeg hoặc .png), tối đa 5 MiB/ảnh."),
     ],
     description: Annotated[
-        str | None, Form(pattern=r"^[^\x00]*$", examples=[""], description="Có thể để trống.")
+        str | None,
+        Form(
+            pattern=r"^[^\x00]*$",
+            examples=[""],
+            description="Mô tả chi tiết tính năng/chất liệu sản phẩm (tùy chọn, qua lọc Guardrails).",
+        ),
+    ] = None,
+    competitor_info: Annotated[
+        str | None,
+        Form(
+            pattern=r"^[^\x00]*$",
+            examples=[""],
+            description="Thông tin đối thủ cạnh tranh tùy chọn (chuỗi mô tả hoặc JSON CompetitorInfo, qua lọc Guardrails).",
+        ),
     ] = None,
     document: Annotated[
         CampaignUpload | None,
-        File(description="Tài liệu sản phẩm tùy chọn (.pdf hoặc .txt, tối đa 5 MiB)."),
+        File(description="Tài liệu brochure/thông số sản phẩm tùy chọn (.pdf hoặc .txt, tối đa 5 MiB, qua lọc Guardrails)."),
     ] = None,
 ) -> CampaignRead | JSONResponse:
-    """Tạo Campaign và trả ID cho bước ước tính ngân sách."""
+    """Tạo chiến dịch mới gồm thông tin sản phẩm, 1–3 ảnh, tài liệu đính kèm & thông tin đối thủ (tùy chọn) để chạy Focus Group."""
     images = _read_campaign_images(files)
     document_text = _read_campaign_document(document)
     description = (description or "").strip() or None
-    safety_inputs: tuple[tuple[Literal["description", "message", "document"], str | None], ...] = (
+    parsed_competitor, competitor_safety_text = _parse_competitor_info(competitor_info)
+
+    safety_inputs: tuple[
+        tuple[Literal["description", "message", "document", "competitor_info"], str | None], ...
+    ] = (
         ("description", description),
         ("message", message),
         ("document", document_text),
+        ("competitor_info", competitor_safety_text),
     )
 
     try:
@@ -304,6 +384,7 @@ def create_campaign(
             persona_ids=persona_ids,
             images=images,
             document_text=document_text,
+            competitor_info=parsed_competitor,
         )
     except campaign_store.CampaignPersonasError as exc:
         raise _invalid_campaign_field("persona_ids", str(exc)) from exc
@@ -318,12 +399,20 @@ def create_campaign(
         raise HTTPException(status_code=500, detail="Chưa lưu được ảnh Campaign.") from exc
 
 
-@router.get("/campaigns", tags=["Campaigns"], response_model=list[CampaignRead])
+@router.get(
+    "/campaigns",
+    tags=["Campaigns"],
+    summary="Liệt kê danh sách chiến dịch của người dùng",
+    response_model=list[CampaignRead],
+)
 def list_campaigns(
     actor: session_budget.Actor,
-    include_deleted: Annotated[bool, Query(description="Bao gồm Campaign đã xóa mềm trong 7 ngày gần nhất.")] = False,
+    include_deleted: Annotated[
+        bool,
+        Query(description="Đặt true để kèm các chiến dịch đã xóa mềm trong vòng 7 ngày gần nhất (mặc định false)."),
+    ] = False,
 ) -> list[CampaignRead]:
-    """Liệt kê danh sách Campaign của người dùng hiện tại."""
+    """Lấy danh sách các chiến dịch thuộc người dùng hiện tại (Admin xem được toàn bộ)."""
     try:
         return campaign_store.list_campaigns(
             user_id=actor.user_id,
@@ -334,9 +423,20 @@ def list_campaigns(
         raise HTTPException(status_code=503, detail="PostgreSQL tạm thời không khả dụng.") from exc
 
 
-@router.get("/campaigns/{id}", tags=["Campaigns"], response_model=CampaignRead)
-def get_campaign(id: CampaignPersonaId, actor: session_budget.Actor) -> CampaignRead:
-    """Đọc chi tiết Campaign (bao gồm document_text và deleted_at nếu có)."""
+@router.get(
+    "/campaigns/{id}",
+    tags=["Campaigns"],
+    summary="Xem chi tiết một chiến dịch",
+    response_model=CampaignRead,
+)
+def get_campaign(
+    id: Annotated[
+        int,
+        ApiPath(ge=1, le=2_147_483_647, description="ID của chiến dịch cần xem chi tiết (số nguyên dương >= 1)."),
+    ],
+    actor: session_budget.Actor,
+) -> CampaignRead:
+    """Trả thông tin đầy đủ của một chiến dịch (gồm ảnh, document_text, competitor_info, persona_ids và deleted_at)."""
     try:
         campaign = campaign_store.get_campaign(campaign_id=id, user_id=actor.user_id, user_role=actor.role)
     except (ArgumentError, OperationalError) as exc:
@@ -346,9 +446,20 @@ def get_campaign(id: CampaignPersonaId, actor: session_budget.Actor) -> Campaign
     return campaign
 
 
-@router.delete("/campaigns/{id}", tags=["Campaigns"], response_model=CampaignRead)
-def delete_campaign(id: CampaignPersonaId, actor: session_budget.Actor) -> CampaignRead:
-    """Xóa mềm Campaign (giữ 7 ngày để có thể khôi phục)."""
+@router.delete(
+    "/campaigns/{id}",
+    tags=["Campaigns"],
+    summary="Xóa mềm chiến dịch (lưu thùng rác 7 ngày)",
+    response_model=CampaignRead,
+)
+def delete_campaign(
+    id: Annotated[
+        int,
+        ApiPath(ge=1, le=2_147_483_647, description="ID của chiến dịch cần xóa mềm (số nguyên dương >= 1)."),
+    ],
+    actor: session_budget.Actor,
+) -> CampaignRead:
+    """Đánh dấu xóa mềm chiến dịch (gán deleted_at) và giữ lịch sử trong 7 ngày để cho phép khôi phục."""
     try:
         deleted = campaign_store.soft_delete_campaign(
             campaign_id=id,
@@ -362,9 +473,24 @@ def delete_campaign(id: CampaignPersonaId, actor: session_budget.Actor) -> Campa
     return deleted
 
 
-@router.post("/campaigns/{id}/restore", tags=["Campaigns"], response_model=CampaignRead)
-def restore_campaign(id: CampaignPersonaId, actor: session_budget.Actor) -> CampaignRead:
-    """Khôi phục Campaign đã xóa mềm trong vòng 7 ngày."""
+@router.post(
+    "/campaigns/{id}/restore",
+    tags=["Campaigns"],
+    summary="Khôi phục chiến dịch đã xóa mềm",
+    response_model=CampaignRead,
+)
+def restore_campaign(
+    id: Annotated[
+        int,
+        ApiPath(
+            ge=1,
+            le=2_147_483_647,
+            description="ID của chiến dịch đã xóa mềm trong vòng 7 ngày cần khôi phục (số nguyên dương >= 1).",
+        ),
+    ],
+    actor: session_budget.Actor,
+) -> CampaignRead:
+    """Khôi phục một chiến dịch từ trạng thái xóa mềm nếu vẫn còn trong thời hạn 7 ngày."""
     try:
         restored = campaign_store.restore_campaign(
             campaign_id=id,

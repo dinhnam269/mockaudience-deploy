@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import Any, TypeVar
 
 from dotenv import load_dotenv
@@ -81,6 +82,61 @@ def invoke_with_retry_and_fallback(
     latency_ms = round((time.perf_counter() - start_time) * 1000, 2)
     logger.info(
         "LLM call succeeded | model=fallback (%s) | retries=%d | latency_ms=%.2f",
+        get_fallback_model_name(),
+        attempts,
+        latency_ms,
+    )
+    return result
+
+
+async def ainvoke_with_retry_and_fallback(
+    fn_primary: Callable[[], Awaitable[T]],
+    fn_fallback: Callable[[], Awaitable[T]],
+    max_retries: int = 3,
+    timeout_seconds: float | None = None,
+) -> T:
+    """Bản async của invoke_with_retry_and_fallback: retry với asyncio.sleep + timeout + fallback."""
+    start_time = time.perf_counter()
+    last_error: Exception | None = None
+    attempts = max(1, max_retries)
+
+    async def _run_with_timeout(coro: Awaitable[T]) -> T:
+        if timeout_seconds is not None and timeout_seconds > 0:
+            return await asyncio.wait_for(coro, timeout=timeout_seconds)
+        return await coro
+
+    for attempt in range(attempts):
+        try:
+            result = await _run_with_timeout(fn_primary())
+            latency_ms = round((time.perf_counter() - start_time) * 1000, 2)
+            logger.info(
+                "Async LLM call succeeded | model=primary | retries=%d | latency_ms=%.2f",
+                attempt,
+                latency_ms,
+            )
+            return result
+        except Exception as exc:  # noqa: BLE001
+            last_error = exc
+            delay_sec = _BACKOFF_SECONDS[min(attempt, len(_BACKOFF_SECONDS) - 1)]
+            logger.warning(
+                "Async primary LLM failed (attempt %d/%d): %s — retrying in %.1fs",
+                attempt + 1,
+                attempts,
+                type(exc).__name__,
+                delay_sec,
+            )
+            await asyncio.sleep(delay_sec)
+
+    logger.warning(
+        "Async primary LLM exhausted %d attempts (%s); switching to fallback model (%s)",
+        attempts,
+        last_error,
+        get_fallback_model_name(),
+    )
+    result = await _run_with_timeout(fn_fallback())
+    latency_ms = round((time.perf_counter() - start_time) * 1000, 2)
+    logger.info(
+        "Async LLM call succeeded | model=fallback (%s) | retries=%d | latency_ms=%.2f",
         get_fallback_model_name(),
         attempts,
         latency_ms,

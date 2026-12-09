@@ -15,9 +15,14 @@ from src.services import session_store
 router = APIRouter(prefix="/sessions", tags=["Sessions"])
 
 
-@router.post("/{id}/stop", response_model=SessionRead, responses={**ERRORS, 409: CONFLICT})
+@router.post(
+    "/{id}/stop",
+    summary="Dừng khẩn cấp phiên đang chạy",
+    response_model=SessionRead,
+    responses={**ERRORS, 409: CONFLICT},
+)
 def stop(id: SessionId, actor: Actor) -> SessionRead:
-    """Dừng phiên ngay tại DB; gửi lại lệnh dừng cùng phiên là an toàn."""
+    """Chuyển phiên đang chạy sang trạng thái 'stopped_user' và giữ nguyên các tin nhắn đã lưu."""
     with api_transaction(actor) as conn:
         session = require_session(conn, id, actor)
         if session.status == "stopped_user":
@@ -34,9 +39,14 @@ def stop(id: SessionId, actor: Actor) -> SessionRead:
         return SessionRead.model_validate(row)
 
 
-@router.post("/{id}/interject", response_model=SessionRead, responses={**ERRORS, 400: {"model": InputSafetyError}, 409: CONFLICT})
+@router.post(
+    "/{id}/interject",
+    summary="Gửi câu hỏi chen ngang cho vòng thảo luận kế tiếp",
+    response_model=SessionRead,
+    responses={**ERRORS, 400: {"model": InputSafetyError}, 409: CONFLICT},
+)
 def interject(id: SessionId, payload: InterjectRequest, actor: Actor) -> SessionRead | JSONResponse:
-    """Gửi câu hỏi chen ngang từ điều phối viên (US-07) cho vòng thảo luận kế tiếp."""
+    """Lưu câu hỏi điều phối viên (US-07, đã qua lọc Guardrails) để các Persona trả lời trực tiếp ở vòng kế tiếp."""
     is_safe, _ = check_input_safety(payload.question, "message")
     if not is_safe:
         return JSONResponse(
@@ -62,15 +72,24 @@ def interject(id: SessionId, payload: InterjectRequest, actor: Actor) -> Session
         return SessionRead.model_validate(row)
 
 
-@router.post("/{id}/resume", response_model=SessionRead, status_code=202, responses={**ERRORS, 409: CONFLICT})
+@router.post(
+    "/{id}/resume",
+    summary="Tiếp tục chạy phiên bị dừng hoặc gặp lỗi",
+    response_model=SessionRead,
+    status_code=202,
+    responses={**ERRORS, 409: CONFLICT},
+)
 def resume(
     id: SessionId,
     actor: Actor,
     request: Request,
     tasks: BackgroundTasks,
-    body: Annotated[ResumeSessionRequest | None, Body()] = None,
+    body: Annotated[
+        ResumeSessionRequest | None,
+        Body(description="Tùy chọn tăng ngân sách max_tokens khi tiếp tục phiên bị dừng do chạm trần token."),
+    ] = None,
 ) -> SessionRead:
-    """Tiếp tục chạy một phiên bị lỗi hoặc dừng giữa chừng mà không làm mất Message đã lưu."""
+    """Chạy tiếp phiên ở trạng thái 'failed', 'stopped_user' hoặc 'stopped_budget' mà không làm mất các tin nhắn cũ."""
     with api_transaction(actor) as conn:
         session = require_session(conn, id, actor)
         if session.status not in ("failed", "stopped_user", "stopped_budget"):

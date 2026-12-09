@@ -13,9 +13,14 @@ router = APIRouter(prefix="/auth", tags=["Auth"])
 _DB_UNAVAILABLE = HTTPException(503, "PostgreSQL tạm thời không khả dụng.")
 
 
-@router.post("/register", response_model=AuthResponse, status_code=201)
+@router.post(
+    "/register",
+    summary="Đăng ký tài khoản Marketer mới",
+    response_model=AuthResponse,
+    status_code=201,
+)
 def register(request: RegisterRequest) -> AuthResponse:
-    """Đăng ký tài khoản Marketer mới và trả JWT token."""
+    """Tạo tài khoản Marketer mới bằng họ tên, email, mật khẩu và trả về JWT access token."""
     try:
         user = auth_service.register_user(
             full_name=request.full_name,
@@ -31,9 +36,9 @@ def register(request: RegisterRequest) -> AuthResponse:
     return AuthResponse(access_token=token, user=user)
 
 
-@router.post("/login", response_model=AuthResponse)
+@router.post("/login", summary="Đăng nhập lấy JWT Access Token", response_model=AuthResponse)
 def login(request: LoginRequest) -> AuthResponse:
-    """Đăng nhập bằng email + mật khẩu và trả JWT token."""
+    """Xác thực email và mật khẩu (hỗ trợ cả tài khoản demo đã seed) rồi trả về JWT access token."""
     try:
         user = auth_service.authenticate_user(email=request.email, password=request.password)
     except (ArgumentError, InterfaceError, OperationalError, TimeoutError) as exc:
@@ -46,9 +51,17 @@ def login(request: LoginRequest) -> AuthResponse:
     return AuthResponse(access_token=token, user=user)
 
 
-@router.get("/me", response_model=UserRead)
-def me(authorization: Annotated[str | None, Header(alias="Authorization")] = None) -> UserRead:
-    """Lấy thông tin người dùng đang đăng nhập qua Bearer token."""
+@router.get("/me", summary="Xem thông tin tài khoản đang đăng nhập", response_model=UserRead)
+def me(
+    authorization: Annotated[
+        str | None,
+        Header(
+            alias="Authorization",
+            description="JWT Bearer token theo định dạng 'Bearer <access_token>' lấy từ API /auth/login hoặc /auth/register.",
+        ),
+    ] = None,
+) -> UserRead:
+    """Giải mã Bearer JWT token trong header Authorization và trả thông tin tài khoản hiện tại."""
     try:
         payload = auth_service.parse_bearer_header(authorization)
     except auth_service.InvalidTokenError as exc:
