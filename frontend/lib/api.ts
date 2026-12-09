@@ -125,14 +125,58 @@ export interface DecisionBreakdown {
   not_buy: number;
 }
 
+export interface RecommendedFix {
+  title: string;
+  new_price?: string | null;
+  new_message?: string | null;
+  reason: string;
+}
+
 export interface ReportRead {
   id: number | string;
   session_id: number | string;
   overall_sentiment: SentimentType;
   pros: ReportPoint[];
   cons: ReportPoint[];
+  recommended_fixes?: RecommendedFix[];
   purchase_intent_rate: number;
   decision_breakdown: DecisionBreakdown;
+}
+
+export interface AggregateReportRead {
+  campaign_id: number | string;
+  total_groups?: number;
+  total_sessions?: number;
+  total_personas?: number;
+  average_purchase_intent_rate?: number;
+  purchase_intent_rate?: number;
+  decision_breakdown: DecisionBreakdown;
+  top_pros?: Array<string | ReportPoint>;
+  top_cons?: Array<string | ReportPoint>;
+  pros?: Array<string | ReportPoint>;
+  cons?: Array<string | ReportPoint>;
+}
+
+export interface CompareSessionSnapshot {
+  session_id: number | string;
+  product_name?: string;
+  price?: string;
+  message?: string;
+  purchase_intent_rate: number;
+  overall_sentiment?: SentimentType;
+  decision_breakdown?: DecisionBreakdown;
+  pros?: Array<string | ReportPoint>;
+  cons?: Array<string | ReportPoint>;
+}
+
+export interface SessionCompareRead {
+  session_a: CompareSessionSnapshot;
+  session_b: CompareSessionSnapshot;
+  purchase_intent_delta?: number;
+  intent_delta?: number;
+  winner?: "a" | "b" | "tie" | string;
+  conclusion?: string;
+  summary?: string;
 }
 
 export interface SessionRead {
@@ -423,6 +467,27 @@ export async function getSessionReport(sessionId: number | string): Promise<Repo
     return mockGetSessionReport(sessionId);
   }
   return apiFetch<ReportRead>(`/sessions/${sessionId}/report`, {
+    method: "GET",
+    cache: "no-store",
+  });
+}
+
+export async function getCampaignAggregateReport(campaignId: number | string): Promise<AggregateReportRead> {
+  return apiFetch<AggregateReportRead>(`/campaigns/${campaignId}/aggregate-report`, {
+    method: "GET",
+    cache: "no-store",
+  });
+}
+
+export async function compareSessions(
+  sessionA: number | string,
+  sessionB: number | string,
+): Promise<SessionCompareRead> {
+  const qs = new URLSearchParams({
+    a: String(sessionA).trim(),
+    b: String(sessionB).trim(),
+  });
+  return apiFetch<SessionCompareRead>(`/sessions/compare?${qs.toString()}`, {
     method: "GET",
     cache: "no-store",
   });

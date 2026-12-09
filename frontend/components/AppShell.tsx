@@ -8,6 +8,7 @@ import {
   Check,
   ChevronRight,
   ClipboardList,
+  GitCompareArrows,
   Home,
   LogOut,
   Menu,
@@ -35,6 +36,7 @@ const WORKFLOW_NAV = [
 
 const EXTRA_NAV = [
   { href: "/", label: "Giới thiệu", icon: Home },
+  { href: "/compare", label: "So sánh A/B", icon: GitCompareArrows },
   { href: "/guide", label: "Hướng dẫn Pilot", icon: BookOpen },
   { href: "/admin", label: "Quản trị Admin", icon: ShieldCheck },
 ];
@@ -215,7 +217,7 @@ export function AppShell({ breadcrumb, currentStep = 1, children }: AppShellProp
   return (
     <div className="min-h-screen bg-[#f8f7ff] text-slate-900 transition-colors dark:bg-[#090d1a] dark:text-slate-100">
       {/* Desktop Fixed Sidebar */}
-      <aside className="hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:flex md:w-64 md:flex-col md:border-r md:border-indigo-100 md:bg-white dark:md:border-slate-800 dark:md:bg-slate-900">
+      <aside className="hidden print:hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:flex md:w-64 md:flex-col md:border-r md:border-indigo-100 md:bg-white dark:md:border-slate-800 dark:md:bg-slate-900">
         {sidebarContent}
       </aside>
 
@@ -230,9 +232,9 @@ export function AppShell({ breadcrumb, currentStep = 1, children }: AppShellProp
       )}
 
       {/* Main Column */}
-      <div className="flex min-h-screen flex-col md:pl-64">
+      <div className="flex min-h-screen flex-col md:pl-64 print:pl-0">
         {/* Top Header */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-indigo-100 bg-white/90 px-4 backdrop-blur-md sm:px-6 dark:border-slate-800 dark:bg-slate-900/90">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-indigo-100 bg-white/90 px-4 backdrop-blur-md print:hidden sm:px-6 dark:border-slate-800 dark:bg-slate-900/90">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -268,7 +270,7 @@ export function AppShell({ breadcrumb, currentStep = 1, children }: AppShellProp
         </header>
 
         {/* Horizontal 4-Step Stepper */}
-        <div className="border-b border-indigo-100/80 bg-white/75 px-4 py-3 sm:px-6 dark:border-slate-800 dark:bg-slate-900/60">
+        <div className="border-b border-indigo-100/80 bg-white/75 px-4 py-3 print:hidden sm:px-6 dark:border-slate-800 dark:bg-slate-900/60">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 sm:gap-3">
             {STEPPER_STEPS.map((item, idx) => {
               const isCompleted = item.step < currentStep;
@@ -302,10 +304,10 @@ export function AppShell({ breadcrumb, currentStep = 1, children }: AppShellProp
         </div>
 
         {/* Page Content */}
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 print:max-w-none print:p-0 sm:px-6">{children}</main>
 
         {/* Footer */}
-        <footer className="border-t border-indigo-100 bg-white/80 px-4 py-4 text-xs text-slate-500 sm:px-6 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-400">
+        <footer className="border-t border-indigo-100 bg-white/80 px-4 py-4 text-xs text-slate-500 print:hidden sm:px-6 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-400">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
             <span>© 2026 MockAudience • Team P-167</span>
             <div className="flex items-center gap-4">
