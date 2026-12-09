@@ -26,18 +26,25 @@ QuerySessionId = Annotated[int, Query(ge=1, le=2_147_483_647)]
 @router.post(
     "/campaigns/{id}/run-batch",
     tags=["Campaigns"],
+    summary="Chạy đa nhóm Focus Group song song (6–15 Persona)",
     response_model=BatchRunRead,
     status_code=202,
     responses={**ERRORS, 422: {"description": "Danh sách Persona không hợp lệ cho chế độ đa nhóm"}},
 )
 def run_campaign_batch(
-    id: ResourceId,
+    id: Annotated[
+        int,
+        Path(ge=1, le=2_147_483_647, description="ID chiến dịch cần chạy đa nhóm song song (số nguyên dương >= 1)."),
+    ],
     actor: Actor,
     request: Request,
     tasks: BackgroundTasks,
-    payload: Annotated[BatchRunRequest | None, Body()] = None,
+    payload: Annotated[
+        BatchRunRequest | None,
+        Body(description="Cấu hình đợt chạy đa nhóm: 6–15 Persona ID, số vòng (1–5) và trần token mỗi phiên (tùy chọn)."),
+    ] = None,
 ) -> BatchRunRead:
-    """Chia 6–15 Persona thành 2–3 nhóm (3–5 người/nhóm) và khởi chạy song song tất cả các phiên."""
+    """Tự động chia 6–15 Persona thành 2–3 nhóm (3–5 người/nhóm), tạo phiên con và chạy song song toàn bộ nhóm."""
     worker = getattr(request.app.state, "run_session", None)
     if worker is None:
         raise HTTPException(503, "Worker phiên chưa sẵn sàng.")
@@ -67,11 +74,22 @@ def run_campaign_batch(
 @router.get(
     "/campaigns/{id}/aggregate-report",
     tags=["Campaigns"],
+    summary="Lấy báo cáo tổng hợp đa nhóm của chiến dịch",
     response_model=AggregateReportRead,
     responses={**ERRORS, 409: CONFLICT, 502: {"description": "Insight Extractor chưa tạo được báo cáo"}},
 )
-def get_campaign_aggregate_report(id: ResourceId, actor: Actor) -> AggregateReportRead:
-    """Trả báo cáo tổng hợp đa nhóm (% muốn mua, decision_breakdown, top pros/cons) của Campaign."""
+def get_campaign_aggregate_report(
+    id: Annotated[
+        int,
+        Path(
+            ge=1,
+            le=2_147_483_647,
+            description="ID chiến dịch cần tổng hợp báo cáo từ các nhóm con (số nguyên dương >= 1).",
+        ),
+    ],
+    actor: Actor,
+) -> AggregateReportRead:
+    """Gộp tỷ lệ muốn mua, phân bổ quyết định và top điểm khen/chê từ tất cả các nhóm của đợt chạy đa nhóm mới nhất."""
     # Xác thực người dùng trước khi tổng hợp.
     with api_transaction(actor):
         pass
@@ -95,15 +113,30 @@ def get_campaign_aggregate_report(id: ResourceId, actor: Actor) -> AggregateRepo
 @router.get(
     "/sessions/compare",
     tags=["Sessions"],
+    summary="So sánh A/B kết quả giữa hai phiên thảo luận",
     response_model=SessionCompareRead,
     responses={**ERRORS, 409: CONFLICT, 502: {"description": "Insight Extractor chưa tạo được báo cáo"}},
 )
 def compare_sessions(
-    a: QuerySessionId,
-    b: QuerySessionId,
+    a: Annotated[
+        int,
+        Query(
+            ge=1,
+            le=2_147_483_647,
+            description="Session ID của Phiên A làm mốc so sánh (số nguyên dương >= 1, phiên đã kết thúc).",
+        ),
+    ],
+    b: Annotated[
+        int,
+        Query(
+            ge=1,
+            le=2_147_483_647,
+            description="Session ID của Phiên B để đối chiếu với Phiên A (số nguyên dương >= 1, phiên đã kết thúc).",
+        ),
+    ],
     actor: Actor,
 ) -> SessionCompareRead:
-    """So sánh A/B cạnh nhau giữa 2 phiên thảo luận (US-08: chênh lệch % muốn mua & điểm khen/chê khác biệt)."""
+    """Đặt cạnh nhau báo cáo 2 phiên (VD: 2 mức giá/thông điệp khác nhau), tính chênh lệch % muốn mua và lọc điểm khen/chê khác biệt."""
     with api_transaction(actor):
         pass
 

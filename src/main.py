@@ -74,9 +74,9 @@ app.include_router(session_control.router, prefix="/api/v1")
 app.include_router(session_results_router, prefix="/api/v1")
 
 
-@app.get("/health")
+@app.get("/health", tags=["System"], summary="Kiểm tra sức khỏe dịch vụ và kết nối Database")
 async def health():
-    """Health check kèm trạng thái kết nối Database."""
+    """Kiểm tra Backend đang hoạt động và xác minh kết nối Database bằng truy vấn SELECT 1."""
     if not _check_db_connection():
         return JSONResponse(
             status_code=503,
@@ -85,9 +85,9 @@ async def health():
     return {"status": "ok", "env": settings.app_env, "database": "ok"}
 
 
-@app.get("/ready")
+@app.get("/ready", tags=["System"], summary="Kiểm tra mức độ sẵn sàng phục vụ (Readiness Probe)")
 async def ready():
-    """Readiness probe kiểm tra PostgreSQL sẵn sàng phục vụ."""
+    """Kiểm tra PostgreSQL đã sẵn sàng nhận request từ người dùng (dùng cho Docker/Render probe)."""
     if not _check_db_connection():
         return JSONResponse(
             status_code=503,
