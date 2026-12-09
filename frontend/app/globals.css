@@ -4,6 +4,7 @@
 @layer base {
   html {
     color-scheme: light;
+    font-family: "Plus Jakarta Sans", "Noto Sans JP", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   }
 
   html.dark {
@@ -11,15 +12,19 @@
   }
 
   body {
-    background-color: #f8f7ff;
-    color: #0f172a;
+    background-color: #faf9f6;
+    color: #111827;
     transition: background-color 0.2s ease, color 0.2s ease;
   }
 
   html.dark body {
-    background-color: #090d1a;
+    background-color: #0e1116;
     color: #f1f5f9;
   }
+}
+
+.font-editorial {
+  font-family: "Newsreader", "Plus Jakarta Sans", "Noto Sans JP", Georgia, serif;
 }
 
 @media print {
@@ -31,7 +36,7 @@
   html,
   body {
     background: #ffffff !important;
-    color: #0f172a !important;
+    color: #111827 !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }

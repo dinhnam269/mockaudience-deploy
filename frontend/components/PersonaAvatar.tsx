@@ -28,11 +28,11 @@ const EMOTION_CONFIG: Record<
   },
   neutral: {
     label: "Trung lập",
-    ringClass: "ring-indigo-200 dark:ring-indigo-500/50",
+    ringClass: "ring-[#E5E7EB] dark:border-slate-700 dark:text-slate-300",
     bgHex: "#e0e7ff",
     faceHex: "#4338ca",
     badgeClass:
-      "border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-950/60 dark:text-indigo-300",
+      "border-[#E5E7EB] bg-[#F0F7F5] dark:bg-slate-800 text-[#0F5146] dark:border-slate-700 dark:border-slate-700 dark:text-slate-300",
   },
   negative: {
     label: "Băn khoăn / Phản đối",

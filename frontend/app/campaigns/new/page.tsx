@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { useLanguage } from "@/components/LanguageContext";
 import {
   ApiError,
   createCampaign,
@@ -37,12 +38,13 @@ const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png"];
 const ALLOWED_DOC_EXTENSIONS = [".pdf", ".txt"];
 
 const BASE_INPUT_CLASS =
-  "w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500";
-const NORMAL_INPUT_CLASS = `${BASE_INPUT_CLASS} border-indigo-200/80 focus:border-indigo-600 focus:ring-indigo-500/15 dark:border-slate-700 dark:focus:border-indigo-400`;
-const ERROR_INPUT_CLASS = `${BASE_INPUT_CLASS} border-red-500 ring-2 ring-red-500/15 focus:border-red-600 focus:ring-red-500/20 dark:border-red-500`;
+  "w-full rounded-lg border bg-white px-3 py-2 text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 dark:bg-[#141820] dark:text-slate-100 dark:placeholder:text-slate-500";
+const NORMAL_INPUT_CLASS = `${BASE_INPUT_CLASS} border-[#E5E7EB] focus:border-[#0F5146] focus:ring-[#0F5146]/15 dark:border-slate-700 dark:focus:border-emerald-400`;
+const ERROR_INPUT_CLASS = `${BASE_INPUT_CLASS} border-[#B91C1C] ring-2 ring-red-500/15 focus:border-[#B91C1C] dark:border-red-500`;
 
 export default function NewCampaignPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const docInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -50,6 +52,9 @@ export default function NewCampaignPage() {
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
   const [message, setMessage] = useState("");
+  const [competitorInfo, setCompetitorInfo] = useState("");
+  const [activePreset, setActivePreset] = useState<"fnb" | "tech" | null>(null);
+  const [activePack, setActivePack] = useState<"fnb" | "beauty" | "tech" | "mom_baby" | null>(null);
   const [images, setImages] = useState<PreviewImage[]>([]);
   const [imageError, setImageError] = useState<string | null>(null);
 
@@ -232,6 +237,9 @@ export default function NewCampaignPage() {
     if (description.trim()) {
       formData.append("description", description.trim());
     }
+    if (competitorInfo.trim()) {
+      formData.append("competitor_info", competitorInfo.trim());
+    }
     if (documentFile) {
       formData.append("document", documentFile);
     }
@@ -274,45 +282,184 @@ export default function NewCampaignPage() {
     }
   }
 
+  function createPresetSampleImage(title: string, filename: string): Promise<File | null> {
+    return new Promise((resolve) => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 240;
+        canvas.height = 240;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(null);
+          return;
+        }
+        ctx.fillStyle = "#FAF9F6";
+        ctx.fillRect(0, 0, 240, 240);
+        ctx.fillStyle = "#0F5146";
+        ctx.fillRect(24, 24, 192, 192);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "bold 16px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(title.slice(0, 20), 120, 126);
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            resolve(null);
+            return;
+          }
+          resolve(new File([blob], filename, { type: "image/png" }));
+        }, "image/png");
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  function applyIndustryPack(pack: "fnb" | "beauty" | "tech" | "mom_baby") {
+    setActivePack(pack);
+    setSubmitError(null);
+    if (personas.length === 0) return;
+
+    const keywordMap: Record<"fnb" | "beauty" | "tech" | "mom_baby", string[]> = {
+      fnb: ["văn phòng", "marketing", "sinh viên", "trà", "tạp hóa", "nữ"],
+      beauty: ["nữ", "marketing", "sinh viên", "văn phòng", "làm đẹp", "chăm sóc"],
+      tech: ["sinh viên", "it", "văn phòng", "kỹ thuật", "dev", "công nghệ"],
+      mom_baby: ["mẹ", "bỉm", "gia đình", "nữ", "nội trợ", "giáo viên"],
+    };
+    const keywords = keywordMap[pack];
+    const scored = personas
+      .map((p) => {
+        const hay = `${p.name} ${p.sex} ${p.occupation} ${p.background} ${(p.pain_points || []).join(" ")}`.toLowerCase();
+        const score = keywords.reduce((acc, kw) => (hay.includes(kw) ? acc + 1 : acc), 0);
+        return { persona: p, score };
+      })
+      .sort((a, b) => b.score - a.score);
+
+    const matched = scored.filter((item) => item.score > 0).map((item) => item.persona);
+    const pool = matched.length >= 3 ? matched : personas;
+    const chosenCount = Math.min(4, Math.max(3, pool.length));
+    const chosen = pool.slice(0, chosenCount).map((p) => p.id);
+    if (chosen.length > 0) {
+      setSelectedIds(chosen);
+    }
+  }
+
+  async function applyDemoPreset(kind: "fnb" | "tech") {
+    const preset = kind === "fnb" ? t.campaignNew.preset1Data : t.campaignNew.preset2Data;
+    setProductName(preset.productName);
+    setPrice(preset.price);
+    setDescription(preset.description);
+    setMessage(preset.message);
+    setCompetitorInfo(preset.competitor);
+    setActivePreset(kind);
+    setSubmitError(null);
+    setErrorField(null);
+
+    applyIndustryPack(kind);
+
+    if (images.length === 0) {
+      const file = await createPresetSampleImage(
+        kind === "fnb" ? "Oolong Tea 350ml" : "ANC Bluetooth",
+        kind === "fnb" ? "preset_oolong_tea.png" : "preset_anc_headphones.png",
+      );
+      if (file) {
+        setImageError(null);
+        setImages([{ file, previewUrl: URL.createObjectURL(file) }]);
+      }
+    }
+  }
+
+  function clearForm() {
+    setProductName("");
+    setPrice("");
+    setDescription("");
+    setMessage("");
+    setCompetitorInfo("");
+    setActivePreset(null);
+    setActivePack(null);
+    setFixPrefillNotice(null);
+    setSubmitError(null);
+    setErrorField(null);
+    images.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+    setImages([]);
+    setDocumentFile(null);
+    setSelectedIds([]);
+  }
+
   const selectedCount = selectedIds.length;
   const isPersonaCountValid = selectedCount >= 3 && selectedCount <= 5;
 
   return (
-    <AppShell breadcrumb="Tạo chiến dịch" currentStep={2}>
+    <AppShell breadcrumb={t.campaignNew.breadcrumb} currentStep={2}>
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Thiết lập Chiến dịch &amp; Nhóm thảo luận
+          <h1 className="font-editorial text-2xl font-semibold tracking-tight text-[#111827] dark:text-white">
+            {t.campaignNew.title}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Nhập thông tin sản phẩm, tải 1–3 ảnh mẫu, tùy chọn tài liệu .pdf/.txt và chọn 3–5 Persona để ước tính chi
-            phí.
-          </p>
+          <p className="text-sm text-[#6B7280] dark:text-slate-400">{t.campaignNew.subtitle}</p>
         </div>
 
         {fixPrefillNotice && (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50/80 px-4 py-2.5 text-xs font-medium text-indigo-800 dark:border-indigo-500/30 dark:bg-indigo-950/40 dark:text-indigo-200">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-2.5 text-xs font-medium text-[#15803D] dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-200">
             <span>{fixPrefillNotice}</span>
             <button
               type="button"
               onClick={() => setFixPrefillNotice(null)}
-              className="rounded p-0.5 text-indigo-500 hover:bg-indigo-100 dark:hover:bg-indigo-900"
-              aria-label="Đóng thông báo"
+              className="rounded p-0.5 text-[#15803D] hover:bg-white/60 dark:hover:bg-emerald-900"
+              aria-label={t.common.close}
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" strokeWidth={1.75} />
             </button>
           </div>
         )}
 
+        {/* 1-Click Demo Presets */}
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5E7EB] bg-white px-5 py-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-slate-800 dark:bg-[#141820]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-[#374151] dark:text-slate-300">
+              {t.campaignNew.presetsLabel}
+            </span>
+            <button
+              type="button"
+              onClick={() => void applyDemoPreset("fnb")}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                activePreset === "fnb"
+                  ? "bg-[#0F5146] text-white"
+                  : "border border-[#E5E7EB] bg-[#FAF9F6] text-[#111827] hover:border-[#0F5146] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              }`}
+            >
+              {t.campaignNew.preset1Label}
+            </button>
+            <button
+              type="button"
+              onClick={() => void applyDemoPreset("tech")}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                activePreset === "tech"
+                  ? "bg-[#0F5146] text-white"
+                  : "border border-[#E5E7EB] bg-[#FAF9F6] text-[#111827] hover:border-[#0F5146] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              }`}
+            >
+              {t.campaignNew.preset2Label}
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={clearForm}
+            className="inline-flex items-center gap-1 rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-[11px] font-medium text-[#6B7280] transition hover:border-[#D1D5DB] hover:text-[#111827] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:text-white"
+          >
+            <X className="h-3 w-3" strokeWidth={1.75} />
+            <span>{t.campaignNew.clearFormBtn}</span>
+          </button>
+        </section>
+
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[3fr_2fr]">
           {/* CỘT TRÁI (60%): Thông tin sản phẩm */}
-          <section className="space-y-4 rounded-2xl border border-indigo-100 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Thông tin sản phẩm</h2>
+          <section className="space-y-4 rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-slate-800 dark:bg-[#141820]">
+            <h2 className="text-sm font-semibold text-[#111827] dark:text-white">{t.campaignNew.productSection}</h2>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
-                  Tên sản phẩm *
+                <label className="mb-1 block text-xs font-medium text-[#374151] dark:text-slate-300">
+                  {t.campaignNew.productName}
                 </label>
                 <input
                   type="text"
@@ -324,7 +471,9 @@ export default function NewCampaignPage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">Mức giá *</label>
+                <label className="mb-1 block text-xs font-medium text-[#374151] dark:text-slate-300">
+                  {t.campaignNew.price}
+                </label>
                 <input
                   type="text"
                   value={price}
@@ -336,8 +485,8 @@ export default function NewCampaignPage() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
-                Mô tả sản phẩm
+              <label className="mb-1 block text-xs font-medium text-[#374151] dark:text-slate-300">
+                {t.campaignNew.description}
               </label>
               <textarea
                 rows={3}
@@ -357,8 +506,8 @@ export default function NewCampaignPage() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
-                Thông điệp quảng cáo (Message) *
+              <label className="mb-1 block text-xs font-medium text-[#374151] dark:text-slate-300">
+                {t.campaignNew.message}
               </label>
               <textarea
                 rows={2}
@@ -377,13 +526,26 @@ export default function NewCampaignPage() {
               )}
             </div>
 
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[#374151] dark:text-slate-300">
+                {t.campaignNew.competitorLabel}
+              </label>
+              <input
+                type="text"
+                value={competitorInfo}
+                onChange={(e) => setCompetitorInfo(e.target.value)}
+                placeholder={t.campaignNew.competitorPlaceholder}
+                className={NORMAL_INPUT_CLASS}
+              />
+            </div>
+
             {/* Khung Upload 1-3 ảnh */}
             <div>
               <div className="mb-1.5 flex items-center justify-between">
-                <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                  Hình ảnh sản phẩm (1–3 ảnh .jpg/.png, tối đa 5MB/ảnh) *
+                <label className="text-xs font-medium text-[#374151] dark:text-slate-300">
+                  {t.campaignNew.imagesLabel}
                 </label>
-                <span className="text-xs text-slate-400">{images.length}/3 ảnh</span>
+                <span className="text-xs text-[#6B7280]">{images.length}/3</span>
               </div>
 
               <div
@@ -393,15 +555,15 @@ export default function NewCampaignPage() {
                   e.preventDefault();
                   handleFileSelect(e.dataTransfer.files);
                 }}
-                className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-indigo-200 bg-indigo-50/40 px-4 py-6 text-center transition hover:border-indigo-400 hover:bg-indigo-50/80 dark:border-slate-700 dark:bg-slate-800/50 dark:hover:border-indigo-500"
+                className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#D1D5DB] bg-[#FAF9F6] px-4 py-6 text-center transition hover:border-[#0F5146] dark:border-slate-700 dark:bg-[#141820] dark:hover:border-emerald-400"
               >
-                <div className="flex h-10 w-10 items-center justify-center rounded-full border border-indigo-100 bg-white text-indigo-600 shadow-xs dark:border-slate-700 dark:bg-slate-900 dark:text-indigo-400">
-                  {images.length > 0 ? <ImagePlus className="h-5 w-5" /> : <Upload className="h-5 w-5" />}
+                <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#0F5146] dark:border-slate-700 dark:bg-slate-800 dark:text-emerald-400">
+                  {images.length > 0 ? <ImagePlus className="h-5 w-5" strokeWidth={1.75} /> : <Upload className="h-5 w-5" strokeWidth={1.75} />}
                 </div>
-                <p className="mt-2 text-xs font-medium text-slate-700 dark:text-slate-200">
-                  Nhấn để chọn ảnh hoặc kéo thả vào đây
+                <p className="mt-2 text-xs font-medium text-[#374151] dark:text-slate-200">
+                  {t.campaignNew.imagesDrop}
                 </p>
-                <p className="mt-0.5 text-[11px] text-slate-400">Hỗ trợ JPG, JPEG, PNG • Tối đa 5MB mỗi file</p>
+                <p className="mt-0.5 text-[11px] text-[#6B7280]">{t.campaignNew.imagesHint}</p>
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -427,14 +589,14 @@ export default function NewCampaignPage() {
                   {images.map((item, idx) => (
                     <div
                       key={item.previewUrl}
-                      className="group relative aspect-square overflow-hidden rounded-xl border border-indigo-100 bg-slate-100 dark:border-slate-700 dark:bg-slate-800"
+                      className="group relative aspect-square overflow-hidden rounded-xl border border-[#E5E7EB] bg-slate-100 dark:border-slate-700 dark:bg-slate-800"
                     >
                       <img src={item.previewUrl} alt={item.file.name} className="h-full w-full object-cover" />
                       <button
                         type="button"
                         onClick={() => removeImage(idx)}
                         aria-label={`Xóa ảnh ${item.file.name}`}
-                        className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-slate-900/80 text-white shadow-xs transition hover:bg-slate-900"
+                        className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-slate-900/80 text-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:bg-slate-900"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -453,7 +615,7 @@ export default function NewCampaignPage() {
                 <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
                   Tài liệu sản phẩm (.pdf hoặc .txt, tối đa 5MB — Tùy chọn)
                 </label>
-                <span className="text-[11px] font-medium text-violet-600 dark:text-violet-400">
+                <span className="text-[11px] font-medium text-[#0F5146] dark:border-slate-700 dark:text-slate-300">
                   AI trích xuất thông số
                 </span>
               </div>
@@ -468,11 +630,11 @@ export default function NewCampaignPage() {
                 className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed px-4 py-3.5 transition ${
                   errorField === "document"
                     ? "border-red-500 bg-red-50/60 dark:bg-red-950/30"
-                    : "border-violet-200 bg-violet-50/40 hover:border-violet-400 hover:bg-violet-50/70 dark:border-slate-700 dark:bg-slate-800/40 dark:hover:border-violet-500"
+                    : "border-[#E5E7EB] bg-[#FAF9F6] hover:border-[#0F5146] hover:bg-[#FAF9F6] dark:border-slate-700 dark:bg-slate-800/40 dark:border-slate-700 dark:text-slate-300"
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-violet-100 bg-white text-violet-600 dark:border-slate-700 dark:bg-slate-900 dark:text-violet-400">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E5E7EB] bg-white text-[#0F5146] dark:border-slate-700 dark:bg-[#141820] dark:border-slate-700 dark:text-slate-300">
                     <FileText className="h-4 w-4" />
                   </div>
                   <div className="min-w-0">
@@ -526,20 +688,18 @@ export default function NewCampaignPage() {
 
           {/* CỘT PHẢI (40%): Cấu hình nhóm thảo luận */}
           <aside className="space-y-5">
-            <section className="space-y-5 rounded-2xl border border-indigo-100 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <section className="space-y-5 rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-slate-800 dark:bg-[#141820]">
               <div>
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Cấu hình nhóm thảo luận</h2>
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  Chọn số vòng thảo luận và thành viên tham gia.
-                </p>
+                <h2 className="text-sm font-semibold text-[#111827] dark:text-white">{t.campaignNew.configTitle}</h2>
+                <p className="mt-0.5 text-xs text-[#6B7280] dark:text-slate-400">{t.campaignNew.configSubtitle}</p>
               </div>
 
               {/* Segmented buttons for rounds */}
               <div>
-                <label className="mb-2 block text-xs font-medium text-slate-600 dark:text-slate-300">
-                  Số vòng thảo luận (rounds)
+                <label className="mb-2 block text-xs font-medium text-[#374151] dark:text-slate-300">
+                  {t.campaignNew.roundsLabel}
                 </label>
-                <div className="grid grid-cols-5 gap-1.5 rounded-xl border border-indigo-100 bg-indigo-50/50 p-1 dark:border-slate-700 dark:bg-slate-800">
+                <div className="grid grid-cols-5 gap-1.5 rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] p-1 dark:border-slate-700 dark:bg-[#141820]">
                   {[1, 2, 3, 4, 5].map((value) => {
                     const active = rounds === value;
                     return (
@@ -549,11 +709,58 @@ export default function NewCampaignPage() {
                         onClick={() => setRounds(value)}
                         className={`rounded-lg py-2 text-xs font-semibold transition ${
                           active
-                            ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-xs"
-                            : "text-slate-600 hover:bg-white hover:text-indigo-700 dark:text-slate-300 dark:hover:bg-slate-700"
+                            ? "bg-[#0F5146] text-white"
+                            : "text-[#374151] hover:bg-white hover:text-[#111827] dark:text-slate-300 dark:hover:bg-slate-800"
                         }`}
                       >
-                        {value} vòng
+                        {value} {t.campaignNew.roundUnit}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Industry Persona Packs */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-[#374151] dark:text-slate-300">
+                    {t.campaignNew.industryPacksLabel}
+                  </span>
+                  {(activePack || selectedIds.length > 0) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActivePack(null);
+                        setSelectedIds([]);
+                      }}
+                      className="text-[11px] font-medium text-[#6B7280] hover:text-[#111827] dark:text-slate-400 dark:hover:text-white"
+                    >
+                      {t.campaignNew.packClearBtn}
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { key: "fnb", label: t.campaignNew.packFnb },
+                      { key: "beauty", label: t.campaignNew.packBeauty },
+                      { key: "tech", label: t.campaignNew.packTech },
+                      { key: "mom_baby", label: t.campaignNew.packMomBaby },
+                    ] as const
+                  ).map((pack) => {
+                    const active = activePack === pack.key;
+                    return (
+                      <button
+                        key={pack.key}
+                        type="button"
+                        onClick={() => applyIndustryPack(pack.key)}
+                        className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                          active
+                            ? "bg-[#0F5146] text-white"
+                            : "border border-[#E5E7EB] bg-[#FAF9F6] text-[#374151] hover:border-[#0F5146] hover:text-[#111827] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        }`}
+                      >
+                        {pack.label}
                       </button>
                     );
                   })}
@@ -563,24 +770,24 @@ export default function NewCampaignPage() {
               {/* Persona selection list */}
               <div>
                 <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
-                    <Users className="h-3.5 w-3.5 text-indigo-500" />
-                    <span>Chọn Persona</span>
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-[#374151] dark:text-slate-300">
+                    <Users className="h-3.5 w-3.5 text-[#0F5146] dark:text-emerald-400" strokeWidth={1.75} />
+                    <span>{t.campaignNew.selectPersona}</span>
                   </div>
                   <span
                     className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                       isPersonaCountValid
-                        ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-950/50 dark:text-emerald-300"
-                        : "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-950/50 dark:text-amber-300"
+                        ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#15803D] dark:border-emerald-500/30 dark:bg-emerald-950/50 dark:text-emerald-300"
+                        : "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309] dark:border-amber-500/30 dark:bg-amber-950/50 dark:text-amber-300"
                     }`}
                   >
-                    Đã chọn: {selectedCount} / 5 (Cần 3–5 người)
+                    {t.campaignNew.selectedCount}: {selectedCount} / 5
                   </span>
                 </div>
 
                 {isLoadingPersonas && (
-                  <div className="flex items-center justify-center rounded-lg border border-indigo-100 p-6 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" /> Đang tải thư viện Persona...
+                  <div className="flex items-center justify-center rounded-lg border border-[#E5E7EB] p-6 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F5146]" /> Đang tải thư viện Persona...
                   </div>
                 )}
 
@@ -602,10 +809,10 @@ export default function NewCampaignPage() {
                           key={String(p.id)}
                           className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition ${
                             checked
-                              ? "border-indigo-500 bg-indigo-50/70 dark:border-indigo-400 dark:bg-indigo-950/40"
+                              ? "border-[#0F5146] bg-[#F0F7F5] dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300"
                               : disabled
                                 ? "cursor-not-allowed border-slate-200/60 bg-slate-50/40 opacity-55 dark:border-slate-800 dark:bg-slate-800/30"
-                                : "border-indigo-100 bg-white hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/50"
+                                : "border-[#E5E7EB] bg-white hover:border-[#D1D5DB] dark:border-slate-800 dark:bg-[#141820] dark:hover:border-[#0F5146]/50"
                           }`}
                         >
                           <input
@@ -618,7 +825,7 @@ export default function NewCampaignPage() {
                           <span
                             className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border text-white transition ${
                               checked
-                                ? "border-indigo-600 bg-indigo-600"
+                                ? "border-[#0F5146] bg-[#0F5146]"
                                 : "border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800"
                             }`}
                           >
@@ -633,8 +840,8 @@ export default function NewCampaignPage() {
                               <span
                                 className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
                                   isSystem
-                                    ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
-                                    : "bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300"
+                                    ? "bg-[#F0F7F5] dark:bg-slate-800 text-[#0F5146] dark:border-slate-700 dark:text-slate-300"
+                                    : "bg-[#FAF9F6] dark:bg-slate-800 text-[#374151] dark:border-slate-700 dark:text-slate-300"
                                 }`}
                               >
                                 {isSystem ? "Mẫu hệ thống" : "Tự tạo"}
@@ -670,17 +877,17 @@ export default function NewCampaignPage() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:from-indigo-500 hover:to-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F5146] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0B3D35] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isSubmitting ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Đang tạo &amp; ước tính...</span>
+                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
+                    <span>{t.campaignNew.submittingBtn}</span>
                   </>
                 ) : (
                   <>
-                    <span>Ước tính chi phí &amp; Tiếp tục</span>
-                    <ArrowRight className="h-4 w-4" />
+                    <span>{t.campaignNew.submitBtn}</span>
+                    <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
                   </>
                 )}
               </button>
