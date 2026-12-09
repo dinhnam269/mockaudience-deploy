@@ -9,6 +9,7 @@ from sqlalchemy import text
 from src.api import session_control
 from src.api.admin import router as admin_router
 from src.api.auth import router as auth_router
+from src.api.batch import router as batch_router
 from src.api.routes import router
 from src.api.session_results import router as session_results_router
 from src.config import get_settings
@@ -66,6 +67,8 @@ app.add_middleware(
 app.state.run_session = run_session
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(admin_router, prefix="/api/v1")
+# Đăng ký batch_router trước router để GET /sessions/compare không bị GET /sessions/{id} nuốt mất.
+app.include_router(batch_router, prefix="/api/v1")
 app.include_router(router, prefix="/api/v1")
 app.include_router(session_control.router, prefix="/api/v1")
 app.include_router(session_results_router, prefix="/api/v1")

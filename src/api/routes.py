@@ -6,6 +6,7 @@ gửi lại kèm Command(resume=...) khi user duyệt/từ chối hành động 
 """
 
 import io
+import json
 import logging
 from pathlib import Path
 from typing import Annotated, Literal
@@ -28,6 +29,7 @@ from src.models.schemas import (
     CampaignRead,
     ChatRequest,
     ChatResponse,
+    CompetitorInfo,
     InputSafetyError,
     PersonaCreate,
     PersonaGenerateRequest,
@@ -62,7 +64,7 @@ CampaignUpload = Annotated[
 
 
 def _input_safety_response(
-    field: Literal["description", "message", "document"],
+    field: Literal["description", "message", "document", "competitor_info"],
     detail: str = "Phát hiện nội dung chứa Prompt Injection",
 ) -> JSONResponse:
     # FE đọc field ở cấp gốc để đánh dấu đúng ô nhập.
@@ -124,6 +126,35 @@ def _read_campaign_document(document: UploadFile | None) -> str | None:
 
     extracted = "\n\n".join(part for part in pages_text if part).replace("\x00", "").strip()
     return extracted or None
+
+
+def _parse_competitor_info(raw: str | None) -> tuple[CompetitorInfo | str | None, str | None]:
+    """Chuẩn hóa competitor_info từ multipart form (hỗ trợ cả JSON object lẫn chuỗi văn bản thuần).
+
+    Trả về cặp (giá_trị_lưu_DB, văn_bản_gộp_để_quét_Guardrails).
+    """
+    cleaned = (raw or "").strip()
+    if not cleaned:
+        return None, None
+
+    # Nếu client gửi JSON object (VD: '{"name": "Lock&Lock", "price": "350.000đ"}'), validate theo CompetitorInfo.
+    if cleaned.startswith("{"):
+        try:
+            parsed_json = json.loads(cleaned)
+        except json.JSONDecodeError as exc:
+            raise _invalid_campaign_field("competitor_info", "competitor_info dạng JSON không hợp lệ.") from exc
+        if not isinstance(parsed_json, dict):
+            raise _invalid_campaign_field("competitor_info", "competitor_info phải là object JSON hoặc chuỗi mô tả.")
+        try:
+            model = CompetitorInfo.model_validate(parsed_json)
+        except ValidationError as exc:
+            raise _invalid_campaign_field("competitor_info", "Thông tin đối thủ thiếu tên (name) hợp lệ.") from exc
+        safety_text = " ".join(
+            part.strip() for part in (model.name, model.price or "", model.highlights or "") if part and part.strip()
+        )
+        return model, safety_text
+
+    return cleaned, cleaned
 
 
 def _config(session_id: str) -> dict:
@@ -267,19 +298,32 @@ def create_campaign(
     description: Annotated[
         str | None, Form(pattern=r"^[^\x00]*$", examples=[""], description="Có thể để trống.")
     ] = None,
+    competitor_info: Annotated[
+        str | None,
+        Form(
+            pattern=r"^[^\x00]*$",
+            examples=[""],
+            description="Thông tin đối thủ tùy chọn (chuỗi mô tả hoặc JSON CompetitorInfo).",
+        ),
+    ] = None,
     document: Annotated[
         CampaignUpload | None,
         File(description="Tài liệu sản phẩm tùy chọn (.pdf hoặc .txt, tối đa 5 MiB)."),
     ] = None,
 ) -> CampaignRead | JSONResponse:
-    """Tạo Campaign và trả ID cho bước ước tính ngân sách."""
+    """Tạo Campaign (hỗ trợ cả tài liệu đính kèm và thông tin sản phẩm đối thủ) và trả ID."""
     images = _read_campaign_images(files)
     document_text = _read_campaign_document(document)
     description = (description or "").strip() or None
-    safety_inputs: tuple[tuple[Literal["description", "message", "document"], str | None], ...] = (
+    parsed_competitor, competitor_safety_text = _parse_competitor_info(competitor_info)
+
+    safety_inputs: tuple[
+        tuple[Literal["description", "message", "document", "competitor_info"], str | None], ...
+    ] = (
         ("description", description),
         ("message", message),
         ("document", document_text),
+        ("competitor_info", competitor_safety_text),
     )
 
     try:
@@ -304,6 +348,7 @@ def create_campaign(
             persona_ids=persona_ids,
             images=images,
             document_text=document_text,
+            competitor_info=parsed_competitor,
         )
     except campaign_store.CampaignPersonasError as exc:
         raise _invalid_campaign_field("persona_ids", str(exc)) from exc

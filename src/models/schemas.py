@@ -178,8 +178,9 @@ class AuthResponse(BaseModel):
 class InputSafetyError(BaseModel):
     """Body chung cho lỗi Guardrails ở form Persona và Campaign."""
 
+    # Cho phép báo lỗi chính xác ở trường competitor_info nếu chứa Prompt Injection.
     detail: str
-    field: Literal["description", "message", "document"]
+    field: Literal["description", "message", "document", "competitor_info"]
 
 
 # --- Persona ---
@@ -254,6 +255,8 @@ class CampaignRead(CampaignCreate):
 
     id: int | str
     user_id: int | str
+    # Chiến dịch đã kích hoạt run-batch có thể chứa từ 6 đến 15 Persona để FE mở tab Đa nhóm.
+    persona_ids: list[int | str] = Field(..., min_length=3, max_length=15)
     deleted_at: datetime | None = None
 
 
@@ -291,6 +294,9 @@ class SessionRead(BaseModel):
     token_used: int = 0
     status: SessionStatus = "created"
     pending_interject: str | None = None
+    # Nhóm Persona riêng (3–5 người) và mã đợt chạy song song nếu thuộc Multi-Session Batch.
+    persona_ids: list[int | str] | None = None
+    batch_id: str | None = None
 
 
 class InterjectRequest(BaseModel):
@@ -420,3 +426,83 @@ class ReportRead(ReportExtracted):
     session_id: int | str
     purchase_intent_rate: float = Field(..., ge=0.0, le=100.0)
     decision_breakdown: DecisionBreakdown
+
+
+# --- Multi-Session Batch (BE-10) & A/B Session Comparison (BE-11) ---
+
+
+class BatchRunRequest(BaseModel):
+    """Payload kích hoạt chạy đa nhóm song song (6–15 Persona chia thành 2–3 nhóm 3–5 người)."""
+
+    persona_ids: list[SessionInteger] | None = Field(
+        default=None,
+        min_length=6,
+        max_length=15,
+        description="Danh sách 6–15 Persona ID không trùng lặp. Có thể bỏ trống nếu Campaign đã có sẵn 6–15 Persona.",
+    )
+    rounds: SessionInteger = Field(default=3, ge=1, le=5)
+    max_tokens_per_session: SessionInteger | None = Field(default=None, ge=1000, le=100_000_000)
+
+
+class BatchGroupRead(BaseModel):
+    """Thông tin một nhóm con được tách tự động trong đợt chạy Multi-Session."""
+
+    group_index: int
+    session_id: int | str
+    persona_ids: list[int | str]
+
+
+class BatchRunRead(BaseModel):
+    """Phản hồi khi khởi chạy thành công các phiên thảo luận song song của một Campaign."""
+
+    campaign_id: int | str
+    batch_id: str
+    total_groups: int
+    total_personas: int
+    groups: list[BatchGroupRead]
+    sessions: list[SessionRead]
+
+
+class AggregateReportRead(BaseModel):
+    """Báo cáo tổng hợp đa nhóm của một Campaign (tương thích trực tiếp với AggregateReportPanel FE-10)."""
+
+    campaign_id: int | str
+    batch_id: str | None = None
+    session_ids: list[int | str] = Field(default_factory=list)
+    total_groups: int
+    total_sessions: int
+    total_personas: int
+    purchase_intent_rate: float = Field(..., ge=0.0, le=100.0)
+    average_purchase_intent_rate: float = Field(..., ge=0.0, le=100.0)
+    decision_breakdown: DecisionBreakdown
+    top_pros: list[ReportPoint] = Field(default_factory=list)
+    top_cons: list[ReportPoint] = Field(default_factory=list)
+
+
+class CompareSessionSnapshot(BaseModel):
+    """Ảnh chụp số liệu và kết luận của 1 phiên trong bảng so sánh A/B (US-08)."""
+
+    session_id: int | str
+    campaign_id: int | str
+    product_name: str
+    price: str
+    message: str
+    purchase_intent_rate: float = Field(..., ge=0.0, le=100.0)
+    overall_sentiment: SentimentType
+    decision_breakdown: DecisionBreakdown
+    pros: list[ReportPoint] = Field(default_factory=list)
+    cons: list[ReportPoint] = Field(default_factory=list)
+
+
+class SessionCompareRead(BaseModel):
+    """Kết quả đối chiếu cạnh nhau giữa Phiên A và Phiên B (tương thích /compare FE-10)."""
+
+    session_a: CompareSessionSnapshot
+    session_b: CompareSessionSnapshot
+    purchase_intent_delta: float
+    winner: Literal["a", "b", "tie"]
+    conclusion: str
+    unique_pros_a: list[str] = Field(default_factory=list)
+    unique_cons_a: list[str] = Field(default_factory=list)
+    unique_pros_b: list[str] = Field(default_factory=list)
+    unique_cons_b: list[str] = Field(default_factory=list)

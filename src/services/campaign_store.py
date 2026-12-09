@@ -7,29 +7,33 @@ from shutil import rmtree
 from uuid import uuid4
 
 from sqlalchemy import bindparam, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import Connection
 
 from src.config import get_settings
-from src.models.schemas import CampaignCreate, CampaignRead, UserRole
+from src.models.schemas import CampaignCreate, CampaignRead, CompetitorInfo, UserRole
 from src.services.database import get_postgres_engine
 
 logger = logging.getLogger(__name__)
 UPLOAD_ROOT = Path("data/uploads")
 _SOFT_DELETE_RETENTION = timedelta(days=7)
+# Bao gồm cột competitor_info để mọi thao tác tạo, liệt kê, đọc, xóa mềm và khôi phục đều đồng nhất.
 _COLUMNS = (
     "id, user_id, product_name, description, image_urls, price, message, "
-    "document_text, persona_ids, deleted_at"
+    "document_text, competitor_info, persona_ids, deleted_at"
 )
 _USER = text("SELECT role FROM public.users WHERE id = :user_id")
 _PERSONAS = text("SELECT id FROM public.personas WHERE id IN :ids").bindparams(bindparam("ids", expanding=True))
 _INSERT = text(f"""
     INSERT INTO public.campaigns (
-        user_id, product_name, description, image_urls, price, message, document_text, persona_ids
+        user_id, product_name, description, image_urls, price, message,
+        document_text, competitor_info, persona_ids
     ) VALUES (
-        :user_id, :product_name, :description, :image_urls, :price, :message, :document_text, :persona_ids
+        :user_id, :product_name, :description, :image_urls, :price, :message,
+        :document_text, :competitor_info, :persona_ids
     )
     RETURNING {_COLUMNS}
-""")
+""").bindparams(bindparam("competitor_info", type_=JSONB))
 
 
 class CampaignPersonasError(ValueError):
@@ -72,8 +76,9 @@ def save_campaign(
     persona_ids: list[int],
     images: list[tuple[str, bytes]],
     document_text: str | None = None,
+    competitor_info: CompetitorInfo | str | None = None,
 ) -> CampaignRead:
-    """Lưu Campaign cùng ảnh và document_text đã được route kiểm tra."""
+    """Lưu Campaign cùng ảnh, document_text và competitor_info đã được route kiểm tra."""
     if len(set(persona_ids)) != len(persona_ids):
         raise CampaignPersonasError("Mỗi Persona chỉ được chọn một lần.")
 
@@ -86,6 +91,7 @@ def save_campaign(
         message=message,
         image_urls=[path.as_posix() for path in paths],
         document_text=document_text,
+        competitor_info=competitor_info,
         persona_ids=persona_ids,
     )
 
@@ -94,6 +100,7 @@ def save_campaign(
     try:
         with engine.begin() as connection:
             _check_references(connection, user_id, user_role, persona_ids)
+            # model_dump() tự chuyển CompetitorInfo thành dict (hoặc giữ nguyên str/None) cho cột JSONB.
             values = campaign.model_dump()
             values["user_id"] = user_id
             row = connection.execute(_INSERT, values).mappings().one()

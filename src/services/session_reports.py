@@ -72,10 +72,14 @@ def generate_report(session_id: int, *, from_worker: bool = False) -> ReportRead
         )
         if cached is not None:
             return ReportRead.model_validate(cached)
+        # Dùng COALESCE(s.persona_ids, c.persona_ids) để phiên con trong batch (3–5 người)
+        # tính đúng điều kiện đủ lượt (full = len(messages) == rounds * speakers), không bị
+        # so nhầm với tổng 6–15 Persona trên Campaign cha.
         session = dict(
             conn.execute(
                 text("""
-            SELECT s.*, cardinality(c.persona_ids) AS speakers FROM public.sessions s
+            SELECT s.*, cardinality(COALESCE(s.persona_ids, c.persona_ids)) AS speakers
+            FROM public.sessions s
             JOIN public.campaigns c ON c.id = s.campaign_id WHERE s.id = :id
         """),
                 params,
