@@ -11,9 +11,19 @@ from src.services.session_store import transaction
 from src.services.session_usage import SessionUsage
 
 _INSERT = text("""
-    INSERT INTO public.reports (session_id, purchase_intent_rate, decision_breakdown, overall_sentiment, pros, cons)
-    VALUES (:id, :rate, :counts, :overall_sentiment, :pros, :cons) RETURNING *
-""").bindparams(*(bindparam(key, type_=JSONB) for key in ("counts", "pros", "cons")))
+    INSERT INTO public.reports (
+        session_id, purchase_intent_rate, decision_breakdown, overall_sentiment, pros, cons, recommended_fixes
+    )
+    VALUES (:id, :rate, :counts, :overall_sentiment, :pros, :cons, :recommended_fixes) RETURNING *
+""").bindparams(*(bindparam(key, type_=JSONB) for key in ("counts", "pros", "cons", "recommended_fixes")))
+
+
+def _normalize_report_row(row: object) -> ReportRead:
+    """Chuẩn hóa row từ DB để các report cũ chưa có recommended_fixes vẫn fallback về []."""
+    data = dict(row)  # type: ignore[arg-type]
+    if data.get("recommended_fixes") is None:
+        data["recommended_fixes"] = []
+    return ReportRead.model_validate(data)
 
 
 class ReportPendingError(Exception):
@@ -56,7 +66,7 @@ def _store_report(conn: Connection, messages: list[dict], session: dict) -> tupl
         .mappings()
         .one()
     )
-    return ReportRead.model_validate(row), tokens
+    return _normalize_report_row(row), tokens
 
 
 def generate_report(session_id: int, *, from_worker: bool = False) -> ReportRead:
@@ -71,7 +81,7 @@ def generate_report(session_id: int, *, from_worker: bool = False) -> ReportRead
             conn.execute(text("SELECT * FROM public.reports WHERE session_id = :id"), params).mappings().one_or_none()
         )
         if cached is not None:
-            return ReportRead.model_validate(cached)
+            return _normalize_report_row(cached)
         # Dùng COALESCE(s.persona_ids, c.persona_ids) để phiên con trong batch (3–5 người)
         # tính đúng điều kiện đủ lượt (full = len(messages) == rounds * speakers), không bị
         # so nhầm với tổng 6–15 Persona trên Campaign cha.

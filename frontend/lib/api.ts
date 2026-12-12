@@ -65,6 +65,8 @@ export interface PersonaBase {
   buying_triggers: string[];
   speaking_style: string;
   system_prompt: string;
+  industry_tags?: string[];
+  source?: string | null;
 }
 
 export interface PersonaCreate extends PersonaBase {
@@ -141,6 +143,27 @@ export interface ReportRead {
   recommended_fixes?: RecommendedFix[];
   purchase_intent_rate: number;
   decision_breakdown: DecisionBreakdown;
+}
+
+export interface BatchRunRequest {
+  persona_ids?: Array<number | string>;
+  rounds?: number;
+  max_tokens_per_session?: number;
+}
+
+export interface BatchGroupRead {
+  group_index: number;
+  session_id: number | string;
+  persona_ids: Array<number | string>;
+}
+
+export interface BatchRunRead {
+  campaign_id: number | string;
+  batch_id: string;
+  total_groups: number;
+  total_personas: number;
+  groups: BatchGroupRead[];
+  sessions: SessionRead[];
 }
 
 export interface AggregateReportRead {
@@ -476,6 +499,16 @@ export async function getCampaignAggregateReport(campaignId: number | string): P
   return apiFetch<AggregateReportRead>(`/campaigns/${campaignId}/aggregate-report`, {
     method: "GET",
     cache: "no-store",
+  });
+}
+
+export async function runCampaignBatch(
+  campaignId: number | string,
+  payload: BatchRunRequest = {},
+): Promise<BatchRunRead> {
+  return apiFetch<BatchRunRead>(`/campaigns/${campaignId}/run-batch`, {
+    method: "POST",
+    body: JSON.stringify(payload),
   });
 }
 

@@ -28,12 +28,12 @@ export function AggregateReportPanel({ campaignId, personaCount }: AggregateRepo
       setData(res);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Chưa tải được báo cáo tổng hợp đa nhóm (/aggregate-report).",
+        err instanceof Error ? err.message : t.sessionDetail.aggregateLoadError,
       );
     } finally {
       setIsLoading(false);
     }
-  }, [campaignId]);
+  }, [campaignId, t.sessionDetail.aggregateLoadError]);
 
   useEffect(() => {
     void loadAggregate();
@@ -94,7 +94,7 @@ export function AggregateReportPanel({ campaignId, personaCount }: AggregateRepo
           </span>
           {typeof groupCount === "number" && (
             <span className="text-[11px] font-medium text-[#6B7280] dark:text-slate-400">
-              {groupCount} groups
+              {groupCount} {t.sessionDetail.groupsUnit}
             </span>
           )}
           {typeof totalPersonas === "number" && (

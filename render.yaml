@@ -15,8 +15,10 @@ services:
         value: gpt-4o-mini
       - key: OPENAI_API_KEY
         sync: false
+      - key: AUTH_SECRET_KEY
+        generateValue: true
       - key: CORS_ORIGINS
-        sync: false
+        value: https://c5-app-p167.vercel.app,https://mockaudience-deploy.vercel.app,http://localhost:3000
       - key: DATABASE_URL
         fromDatabase:
           name: mockaudience-db

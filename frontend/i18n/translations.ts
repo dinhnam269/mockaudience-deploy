@@ -123,6 +123,12 @@ export interface TranslationDict {
     packBeauty: string;
     packTech: string;
     packMomBaby: string;
+    fixPrefillPrefix: string;
+    validateMissingFields: string;
+    validateImagesRange: string;
+    validatePersonaRange: string;
+    batchModeActiveHint: string;
+    batchModeDefaultHint: string;
     preset1Data: {
       productName: string;
       price: string;
@@ -154,6 +160,11 @@ export interface TranslationDict {
     cons: string;
     noPros: string;
     noCons: string;
+    citationPrefix: string;
+    noReportYet: string;
+    totalTokensUsed: string;
+    groupsUnit: string;
+    aggregateLoadError: string;
     fixItHeading: string;
     noFixIt: string;
     newPrice: string;
@@ -402,6 +413,12 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
         message: "Vị trà thanh mát, kem cheese béo nhẹ — Tiện lợi mang đi làm mỗi ngày",
         competitor: "Phúc Long / Highlands (55.000đ)",
       },
+      fixPrefillPrefix: "Đã điền sẵn gợi ý từ Actionable Fix-It",
+      validateMissingFields: "Vui lòng nhập đầy đủ Tên sản phẩm, Mức giá và Thông điệp quảng cáo.",
+      validateImagesRange: "Vui lòng upload từ 1 đến 3 ảnh sản phẩm (.jpg hoặc .png).",
+      validatePersonaRange: "Vui lòng chọn từ 3 đến 15 Persona tham gia thảo luận (3–5: 1 phiên, 6–15: Đa nhóm song song).",
+      batchModeActiveHint: "Chế độ Đa nhóm song song (6–15 Persona → tự động chia nhóm 3–5 người & tổng hợp báo cáo)",
+      batchModeDefaultHint: "3–5 Persona: 1 phiên đơn • 6–15 Persona: Tự động chạy Đa nhóm song song",
       preset2Data: {
         productName: "Tai nghe Bluetooth chống ồn chủ động (ANC)",
         price: "450.000đ",
@@ -427,6 +444,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
       cons: "Lý do chê",
       noPros: "Chưa ghi nhận điểm khen nổi bật.",
       noCons: "Chưa ghi nhận điểm chê nổi bật.",
+      citationPrefix: "Trích dẫn #",
+      noReportYet: "Chưa có báo cáo cho phiên này.",
+      totalTokensUsed: "Tổng token tiêu thụ",
+      groupsUnit: "nhóm",
+      aggregateLoadError: "Chưa tải được báo cáo tổng hợp đa nhóm (/aggregate-report).",
       fixItHeading: "Gợi ý từ AI — Actionable Fix-It",
       noFixIt: "Chưa có gợi ý điều chỉnh cho phiên này.",
       newPrice: "Giá mới",
@@ -689,6 +711,12 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
         message: "Crisp floral oolong with light cheese foam — Grab-and-go daily treat",
         competitor: "Phuc Long / Highlands (55.000đ)",
       },
+      fixPrefillPrefix: "Prefilled from Actionable Fix-It",
+      validateMissingFields: "Please enter Product Name, Price, and Core Message.",
+      validateImagesRange: "Please upload 1 to 3 product images (.jpg or .png).",
+      validatePersonaRange: "Please select 3 to 15 Personas (3–5: single session, 6–15: parallel multi-group).",
+      batchModeActiveHint: "Parallel Multi-Group Mode (6–15 Personas → auto-split into groups of 3–5 & aggregate report)",
+      batchModeDefaultHint: "3–5 Personas: 1 single session • 6–15 Personas: Auto parallel multi-group",
       preset2Data: {
         productName: "Active Noise-Cancelling Bluetooth Headphones",
         price: "450.000đ",
@@ -714,6 +742,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
       cons: "Key Objections",
       noPros: "No major strengths recorded.",
       noCons: "No major objections recorded.",
+      citationPrefix: "Citation #",
+      noReportYet: "No report available for this session yet.",
+      totalTokensUsed: "Total tokens consumed",
+      groupsUnit: "groups",
+      aggregateLoadError: "Could not load multi-group aggregate report (/aggregate-report).",
       fixItHeading: "AI Recommendations — Actionable Fix-It",
       noFixIt: "No fix recommendations for this session.",
       newPrice: "New price",
@@ -976,6 +1009,12 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
         message: "香り高い烏龍と軽やかなチーズの余韻 — 毎日にちょうどいい一杯",
         competitor: "Phuc Long / Highlands (55.000đ)",
       },
+      fixPrefillPrefix: "Actionable Fix-It の提案を自動入力しました",
+      validateMissingFields: "商品名・価格・広告メッセージをすべて入力してください。",
+      validateImagesRange: "商品画像を1〜3枚アップロードしてください（.jpg / .png）。",
+      validatePersonaRange: "3〜15名のペルソナを選択してください（3〜5名：単一セッション、6〜15名：並列マルチグループ）。",
+      batchModeActiveHint: "並列マルチグループモード（6〜15名 → 3〜5名ずつのグループに自動分割して統合レポート生成）",
+      batchModeDefaultHint: "3〜5名：単一セッション • 6–15名：並列マルチグループを自動実行",
       preset2Data: {
         productName: "アクティブノイズキャンセリング Bluetoothイヤホン",
         price: "450.000đ",
@@ -1001,7 +1040,12 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
       cons: "懸念・課題",
       noPros: "目立った評価ポイントはありません。",
       noCons: "目立った懸念点はありません。",
-      fixItHeading: "AI改善提案 — Actionable Fix-It",
+      citationPrefix: "引用 #",
+      noReportYet: "このセッションのレポートはまだありません。",
+      totalTokensUsed: "総消費トークン数",
+      groupsUnit: "グループ",
+      aggregateLoadError: "マルチグループ統合レポート（/aggregate-report）を読み込めませんでした。",
+      fixItHeading: "AIによる改善提案 — Actionable Fix-It",
       noFixIt: "このセッションの改善提案はありません。",
       newPrice: "新価格",
       newMessage: "新メッセージ",

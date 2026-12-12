@@ -26,12 +26,18 @@ _COLUMNS = (
     "speaking_style",
     "system_prompt",
     "status",
+    "industry_tags",
+    "source",
 )
 _COLUMN_LIST = ", ".join(_COLUMNS)
 _PARAMETERS = ", ".join(f":{column}" for column in _COLUMNS)
 _INSERT = f"INSERT INTO public.personas ({_COLUMN_LIST}) VALUES ({_PARAMETERS})"
 _INSERT_DRAFT = text(f"{_INSERT} RETURNING id, {_COLUMN_LIST}")
-_INSERT_SEED = text(f"{_INSERT} ON CONFLICT (source_uuid) DO NOTHING RETURNING id")
+_INSERT_SEED = text(
+    f"{_INSERT} ON CONFLICT (source_uuid) DO UPDATE "
+    "SET industry_tags = EXCLUDED.industry_tags, source = EXCLUDED.source "
+    "RETURNING (xmax = 0) AS is_new"
+)
 _LIST = text(f"SELECT id, {_COLUMN_LIST} FROM public.personas ORDER BY id")
 
 
@@ -39,7 +45,7 @@ def save_draft(persona: PersonaCreate) -> PersonaRead:
     """Lưu bản nháp sau khi người dùng chỉnh sửa và trả về ID từ PostgreSQL."""
     values = persona.model_dump()
     # Luồng lưu của Marketer luôn tạo nháp và giữ source_uuid riêng cho mẫu Nemotron.
-    values.update(status="draft", source_uuid=None)
+    values.update(status="draft", source_uuid=None, source=None)
 
     with get_postgres_engine(get_settings().database_url).begin() as connection:
         row = connection.execute(_INSERT_DRAFT, values).mappings().one()
@@ -61,10 +67,11 @@ def import_seed_personas(engine: Engine, path: Path) -> tuple[int, int]:
     ):
         raise ValueError("File seed phải chứa Persona published có source_uuid.")
 
-    # Một transaction cho cả file. UNIQUE(source_uuid) giữ lần chạy lặp an toàn.
+    # Một transaction cho cả file. UNIQUE(source_uuid) giữ lần chạy lặp idempotent.
     inserted = 0
     with engine.begin() as connection:
         for persona in personas:
-            if connection.execute(_INSERT_SEED, persona.model_dump()).scalar_one_or_none() is not None:
+            row = connection.execute(_INSERT_SEED, persona.model_dump()).mappings().one_or_none()
+            if row is not None and bool(row["is_new"]):
                 inserted += 1
     return len(personas), inserted

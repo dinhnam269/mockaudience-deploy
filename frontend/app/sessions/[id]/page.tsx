@@ -1058,10 +1058,10 @@ export default function SessionDetailPage() {
                         {/* Lý do khen (pros) */}
                         <div className="space-y-2.5">
                           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                            Lý do khen ({report.pros.length})
+                            {t.sessionDetail.pros} ({report.pros.length})
                           </h3>
                           {report.pros.length === 0 ? (
-                            <p className="text-xs text-slate-400">Chưa ghi nhận điểm khen nổi bật.</p>
+                            <p className="text-xs text-slate-400">{t.sessionDetail.noPros}</p>
                           ) : (
                             <ul className="space-y-2.5">
                               {report.pros.map((item, idx) => (
@@ -1082,7 +1082,7 @@ export default function SessionDetailPage() {
                                           onClick={() => handleJumpToCitation(cid)}
                                           className="rounded-md border border-[#E5E7EB] bg-white px-2 py-0.5 text-[11px] font-medium text-[#0F5146] transition hover:border-[#0F5146] hover:bg-[#0F5146] hover:text-white dark:border-slate-600 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-[#0F5146] dark:hover:text-white"
                                         >
-                                          Trích dẫn #{cid}
+                                          {t.sessionDetail.citationPrefix}{cid}
                                         </button>
                                       ))}
                                     </div>
@@ -1096,10 +1096,10 @@ export default function SessionDetailPage() {
                         {/* Lý do chê (cons) */}
                         <div className="space-y-2.5">
                           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                            Lý do chê ({report.cons.length})
+                            {t.sessionDetail.cons} ({report.cons.length})
                           </h3>
                           {report.cons.length === 0 ? (
-                            <p className="text-xs text-slate-400">Chưa ghi nhận điểm chê nổi bật.</p>
+                            <p className="text-xs text-slate-400">{t.sessionDetail.noCons}</p>
                           ) : (
                             <ul className="space-y-2.5">
                               {report.cons.map((item, idx) => (
@@ -1120,7 +1120,7 @@ export default function SessionDetailPage() {
                                           onClick={() => handleJumpToCitation(cid)}
                                           className="rounded-md border border-[#E5E7EB] bg-white px-2 py-0.5 text-[11px] font-medium text-[#0F5146] transition hover:border-[#0F5146] hover:bg-[#0F5146] hover:text-white dark:border-slate-600 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-[#0F5146] dark:hover:text-white"
                                         >
-                                          Trích dẫn #{cid}
+                                          {t.sessionDetail.citationPrefix}{cid}
                                         </button>
                                       ))}
                                     </div>
@@ -1190,7 +1190,7 @@ export default function SessionDetailPage() {
 
                     {!report && !isLoadingReport && session.status !== "running" && session.status !== "stopped_budget" && (
                       <div className="rounded-xl border border-dashed border-[#E5E7EB] bg-[#FAF9F6] p-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400">
-                        Chưa có báo cáo cho phiên này.
+                        {t.sessionDetail.noReportYet}
                       </div>
                     )}
                   </div>
@@ -1200,7 +1200,7 @@ export default function SessionDetailPage() {
                   /* Tab 2: Chi tiết phiên & Token */
                   <div className="space-y-4">
                     <div className="flex items-center justify-between rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] p-3 text-xs dark:border-slate-700 dark:bg-slate-800/60">
-                      <span className="font-medium text-slate-600 dark:text-slate-300">Tổng token tiêu thụ</span>
+                      <span className="font-medium text-slate-600 dark:text-slate-300">{t.sessionDetail.totalTokensUsed}</span>
                       <span className="font-bold text-slate-900 dark:text-white">
                         {session.token_used.toLocaleString("vi-VN")} /{" "}
                         {session.estimated_tokens.toLocaleString("vi-VN")}

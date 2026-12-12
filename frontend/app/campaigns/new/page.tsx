@@ -22,6 +22,7 @@ import {
   createCampaign,
   estimateSession,
   listPersonas,
+  runCampaignBatch,
   type PersonaRead,
 } from "@/lib/api";
 
@@ -66,11 +67,13 @@ export default function NewCampaignPage() {
   const [selectedIds, setSelectedIds] = useState<Array<number | string>>([]);
   const [isLoadingPersonas, setIsLoadingPersonas] = useState(true);
   const [personaLoadError, setPersonaLoadError] = useState<string | null>(null);
+  const [personaSearch, setPersonaSearch] = useState("");
+  const [personaIndustryFilter, setPersonaIndustryFilter] = useState<string>("all");
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [errorField, setErrorField] = useState<"description" | "message" | "document" | null>(null);
-  const [fixPrefillNotice, setFixPrefillNotice] = useState<string | null>(null);
+  const [errorField, setErrorField] = useState<"description" | "message" | "document" | "competitor_info" | null>(null);
+  const [fixPrefillTitle, setFixPrefillTitle] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -97,7 +100,7 @@ export default function NewCampaignPage() {
           setSelectedIds(parsed.persona_ids);
         }
         if (parsed.fixTitle) {
-          setFixPrefillNotice(`Đã điền sẵn gợi ý từ Actionable Fix-It: "${parsed.fixTitle}"`);
+          setFixPrefillTitle(parsed.fixTitle);
         }
       }
     } catch {
@@ -205,7 +208,7 @@ export default function NewCampaignPage() {
       if (prev.includes(id)) {
         return prev.filter((item) => item !== id);
       }
-      if (prev.length >= 5) {
+      if (prev.length >= 15) {
         return prev;
       }
       return [...prev, id];
@@ -218,17 +221,20 @@ export default function NewCampaignPage() {
     setErrorField(null);
 
     if (!productName.trim() || !price.trim() || !message.trim()) {
-      setSubmitError("Vui lòng nhập đầy đủ Tên sản phẩm, Mức giá và Thông điệp quảng cáo.");
+      setSubmitError(t.campaignNew.validateMissingFields);
       return;
     }
     if (images.length < 1 || images.length > 3) {
-      setSubmitError("Vui lòng upload từ 1 đến 3 ảnh sản phẩm (.jpg hoặc .png).");
+      setSubmitError(t.campaignNew.validateImagesRange);
       return;
     }
-    if (selectedIds.length < 3 || selectedIds.length > 5) {
-      setSubmitError("Vui lòng chọn từ 3 đến 5 Persona tham gia thảo luận.");
+    if (selectedIds.length < 3 || selectedIds.length > 15) {
+      setSubmitError(t.campaignNew.validatePersonaRange);
       return;
     }
+
+    const isBatchMode = selectedIds.length >= 6;
+    const campaignPersonaIds = isBatchMode ? selectedIds.slice(0, 5) : selectedIds;
 
     const formData = new FormData();
     formData.append("product_name", productName.trim());
@@ -243,7 +249,7 @@ export default function NewCampaignPage() {
     if (documentFile) {
       formData.append("document", documentFile);
     }
-    selectedIds.forEach((id) => {
+    campaignPersonaIds.forEach((id) => {
       formData.append("persona_ids", String(id));
     });
     images.forEach((item) => {
@@ -253,26 +259,54 @@ export default function NewCampaignPage() {
     setIsSubmitting(true);
     try {
       const campaign = await createCampaign(formData);
-      const session = await estimateSession(campaign.id, rounds);
-      try {
-        sessionStorage.setItem(
-          `session_meta_${session.id}`,
-          JSON.stringify({
-            product_name: productName.trim(),
-            price: price.trim(),
-            persona_count: selectedIds.length,
-            rounds,
-          }),
-        );
-      } catch {
-        // Ignore storage errors
+      if (isBatchMode) {
+        const batch = await runCampaignBatch(campaign.id, {
+          persona_ids: selectedIds,
+          rounds,
+        });
+        const firstSession = batch.sessions[0];
+        if (!firstSession) {
+          throw new Error("Không khởi tạo được phiên thảo luận đa nhóm.");
+        }
+        try {
+          sessionStorage.setItem(
+            `session_meta_${firstSession.id}`,
+            JSON.stringify({
+              product_name: productName.trim(),
+              price: price.trim(),
+              persona_count: selectedIds.length,
+              rounds,
+            }),
+          );
+        } catch {
+          // Ignore storage errors
+        }
+        router.push(`/sessions/${firstSession.id}`);
+      } else {
+        const session = await estimateSession(campaign.id, rounds);
+        try {
+          sessionStorage.setItem(
+            `session_meta_${session.id}`,
+            JSON.stringify({
+              product_name: productName.trim(),
+              price: price.trim(),
+              persona_count: selectedIds.length,
+              rounds,
+            }),
+          );
+        } catch {
+          // Ignore storage errors
+        }
+        router.push(`/sessions/${session.id}`);
       }
-      router.push(`/sessions/${session.id}`);
     } catch (err) {
       if (
         err instanceof ApiError &&
         err.field &&
-        (err.field === "description" || err.field === "message" || err.field === "document")
+        (err.field === "description" ||
+          err.field === "message" ||
+          err.field === "document" ||
+          err.field === "competitor_info")
       ) {
         setErrorField(err.field);
       }
@@ -319,6 +353,14 @@ export default function NewCampaignPage() {
     setSubmitError(null);
     if (personas.length === 0) return;
 
+    const tagLabelMap: Record<"fnb" | "beauty" | "tech" | "mom_baby", string> = {
+      fnb: "F&B",
+      beauty: "Mỹ phẩm",
+      tech: "Công nghệ",
+      mom_baby: "Mẹ & Bé",
+    };
+    const targetTag = tagLabelMap[pack];
+
     const keywordMap: Record<"fnb" | "beauty" | "tech" | "mom_baby", string[]> = {
       fnb: ["văn phòng", "marketing", "sinh viên", "trà", "tạp hóa", "nữ"],
       beauty: ["nữ", "marketing", "sinh viên", "văn phòng", "làm đẹp", "chăm sóc"],
@@ -326,18 +368,29 @@ export default function NewCampaignPage() {
       mom_baby: ["mẹ", "bỉm", "gia đình", "nữ", "nội trợ", "giáo viên"],
     };
     const keywords = keywordMap[pack];
-    const scored = personas
-      .map((p) => {
-        const hay = `${p.name} ${p.sex} ${p.occupation} ${p.background} ${(p.pain_points || []).join(" ")}`.toLowerCase();
-        const score = keywords.reduce((acc, kw) => (hay.includes(kw) ? acc + 1 : acc), 0);
-        return { persona: p, score };
-      })
-      .sort((a, b) => b.score - a.score);
 
-    const matched = scored.filter((item) => item.score > 0).map((item) => item.persona);
-    const pool = matched.length >= 3 ? matched : personas;
-    const chosenCount = Math.min(4, Math.max(3, pool.length));
-    const chosen = pool.slice(0, chosenCount).map((p) => p.id);
+    const taggedPool = personas.filter((p) => (p.industry_tags || []).includes(targetTag));
+    let pool = taggedPool;
+    if (pool.length < 3) {
+      const scored = personas
+        .map((p) => {
+          const hay = `${p.name} ${p.sex} ${p.occupation} ${p.background} ${(p.pain_points || []).join(" ")}`.toLowerCase();
+          const score = keywords.reduce((acc, kw) => (hay.includes(kw) ? acc + 1 : acc), 0);
+          return { persona: p, score };
+        })
+        .sort((a, b) => b.score - a.score);
+      const matched = scored.filter((item) => item.score > 0).map((item) => item.persona);
+      pool = matched.length >= 3 ? matched : personas;
+    }
+
+    // Xáo trộn ngẫu nhiên (Fisher-Yates) để mỗi lần bấm gói ngành bốc ra nhóm đa dạng từ kho 100 Persona.
+    const shuffled = [...pool];
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    const chosenCount = Math.min(4, Math.max(3, shuffled.length));
+    const chosen = shuffled.slice(0, chosenCount).map((p) => p.id);
     if (chosen.length > 0) {
       setSelectedIds(chosen);
     }
@@ -376,7 +429,7 @@ export default function NewCampaignPage() {
     setCompetitorInfo("");
     setActivePreset(null);
     setActivePack(null);
-    setFixPrefillNotice(null);
+    setFixPrefillTitle(null);
     setSubmitError(null);
     setErrorField(null);
     images.forEach((item) => URL.revokeObjectURL(item.previewUrl));
@@ -386,7 +439,17 @@ export default function NewCampaignPage() {
   }
 
   const selectedCount = selectedIds.length;
-  const isPersonaCountValid = selectedCount >= 3 && selectedCount <= 5;
+  const isPersonaCountValid = selectedCount >= 3 && selectedCount <= 15;
+  const isBatchModeSelected = selectedCount >= 6;
+  const filteredPersonas = personas.filter((p) => {
+    const matchesIndustry =
+      personaIndustryFilter === "all" || (p.industry_tags || []).includes(personaIndustryFilter);
+    if (!matchesIndustry) return false;
+    const q = personaSearch.trim().toLowerCase();
+    if (!q) return true;
+    const hay = `${p.name} ${p.occupation} ${p.region} ${p.zone} ${(p.industry_tags || []).join(" ")}`.toLowerCase();
+    return hay.includes(q);
+  });
 
   return (
     <AppShell breadcrumb={t.campaignNew.breadcrumb} currentStep={2}>
@@ -398,12 +461,14 @@ export default function NewCampaignPage() {
           <p className="text-sm text-[#6B7280] dark:text-slate-400">{t.campaignNew.subtitle}</p>
         </div>
 
-        {fixPrefillNotice && (
+        {fixPrefillTitle && (
           <div className="flex items-center justify-between gap-3 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-2.5 text-xs font-medium text-[#15803D] dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-200">
-            <span>{fixPrefillNotice}</span>
+            <span>
+              {t.campaignNew.fixPrefillPrefix}: &ldquo;{fixPrefillTitle}&rdquo;
+            </span>
             <button
               type="button"
-              onClick={() => setFixPrefillNotice(null)}
+              onClick={() => setFixPrefillTitle(null)}
               className="rounded p-0.5 text-[#15803D] hover:bg-white/60 dark:hover:bg-emerald-900"
               aria-label={t.common.close}
             >
@@ -533,10 +598,18 @@ export default function NewCampaignPage() {
               <input
                 type="text"
                 value={competitorInfo}
-                onChange={(e) => setCompetitorInfo(e.target.value)}
+                onChange={(e) => {
+                  setCompetitorInfo(e.target.value);
+                  if (errorField === "competitor_info") setErrorField(null);
+                }}
                 placeholder={t.campaignNew.competitorPlaceholder}
-                className={NORMAL_INPUT_CLASS}
+                className={errorField === "competitor_info" ? ERROR_INPUT_CLASS : NORMAL_INPUT_CLASS}
               />
+              {errorField === "competitor_info" && (
+                <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
+                  Nội dung đối thủ cạnh tranh không vượt qua kiểm duyệt Guardrails.
+                </p>
+              )}
             </div>
 
             {/* Khung Upload 1-3 ảnh */}
@@ -781,9 +854,18 @@ export default function NewCampaignPage() {
                         : "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309] dark:border-amber-500/30 dark:bg-amber-950/50 dark:text-amber-300"
                     }`}
                   >
-                    {t.campaignNew.selectedCount}: {selectedCount} / 5
+                    {t.campaignNew.selectedCount}: {selectedCount} / 15
                   </span>
                 </div>
+                <p className="mb-2.5 text-[11px] text-[#6B7280] dark:text-slate-400">
+                  {isBatchModeSelected ? (
+                    <span className="font-semibold text-[#0F5146] dark:text-emerald-400">
+                      {t.campaignNew.batchModeActiveHint}
+                    </span>
+                  ) : (
+                    <span>{t.campaignNew.batchModeDefaultHint}</span>
+                  )}
+                </p>
 
                 {isLoadingPersonas && (
                   <div className="flex items-center justify-center rounded-lg border border-[#E5E7EB] p-6 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
@@ -798,10 +880,34 @@ export default function NewCampaignPage() {
                 )}
 
                 {!isLoadingPersonas && !personaLoadError && (
-                  <div className="max-h-[380px] space-y-2 overflow-y-auto pr-1">
-                    {personas.map((p) => {
+                  <div className="space-y-2.5">
+                    <input
+                      type="text"
+                      value={personaSearch}
+                      onChange={(e) => setPersonaSearch(e.target.value)}
+                      placeholder="Tìm trong kho Persona (tên, nghề, vùng)..."
+                      className="w-full rounded-lg border border-[#E5E7EB] bg-[#FAF9F6] px-3 py-1.5 text-xs text-[#111827] placeholder-[#9CA3AF] outline-none transition focus:border-[#0F5146] focus:bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    />
+                    <div className="flex flex-wrap gap-1">
+                      {["all", "F&B", "Mỹ phẩm", "Công nghệ", "Mẹ & Bé", "Tiêu dùng"].map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => setPersonaIndustryFilter(tag)}
+                          className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition ${
+                            personaIndustryFilter === tag
+                              ? "bg-[#0F5146] text-white"
+                              : "border border-[#E5E7EB] bg-[#FAF9F6] text-[#6B7280] hover:border-[#0F5146] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                          }`}
+                        >
+                          {tag === "all" ? `Tất cả (${personas.length})` : tag}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="max-h-[380px] space-y-2 overflow-y-auto pr-1">
+                    {filteredPersonas.map((p) => {
                       const checked = selectedIds.includes(p.id);
-                      const disabled = !checked && selectedCount >= 5;
+                      const disabled = !checked && selectedCount >= 15;
                       const isSystem = p.status === "published" || Boolean(p.source_uuid);
 
                       return (
@@ -860,6 +966,7 @@ export default function NewCampaignPage() {
                         </label>
                       );
                     })}
+                    </div>
                   </div>
                 )}
               </div>

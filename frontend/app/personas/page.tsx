@@ -65,6 +65,8 @@ export default function PersonasPage() {
   const [personas, setPersonas] = useState<PersonaRead[]>([]);
   const [isLoadingList, setIsLoadingList] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [industryFilter, setIndustryFilter] = useState<string>("all");
 
   async function fetchPersonas() {
     setIsLoadingList(true);
@@ -550,8 +552,45 @@ export default function PersonasPage() {
               </div>
             )}
 
-            <div className="space-y-3">
-              {personas.map((p) => {
+            {!isLoadingList && !listError && personas.length > 0 && (
+              <div className="space-y-2.5 rounded-2xl border border-[#E5E7EB] bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-slate-800 dark:bg-[#141820]">
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm kiếm theo tên, nghề nghiệp, vùng miền..."
+                  className="w-full rounded-lg border border-[#E5E7EB] bg-[#FAF9F6] px-3 py-1.5 text-xs text-[#111827] placeholder-[#9CA3AF] outline-none transition focus:border-[#0F5146] focus:bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  {["all", "F&B", "Mỹ phẩm", "Công nghệ", "Mẹ & Bé", "Tiêu dùng"].map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => setIndustryFilter(tag)}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                        industryFilter === tag
+                          ? "bg-[#0F5146] text-white"
+                          : "border border-[#E5E7EB] bg-[#FAF9F6] text-[#374151] hover:border-[#0F5146] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                      }`}
+                    >
+                      {tag === "all" ? `Tất cả (${personas.length})` : tag}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="max-h-[720px] space-y-3 overflow-y-auto pr-1">
+              {personas
+                .filter((p) => {
+                  const matchesTag = industryFilter === "all" || (p.industry_tags || []).includes(industryFilter);
+                  if (!matchesTag) return false;
+                  const q = searchQuery.trim().toLowerCase();
+                  if (!q) return true;
+                  const hay = `${p.name} ${p.occupation} ${p.region} ${p.zone} ${(p.industry_tags || []).join(" ")}`.toLowerCase();
+                  return hay.includes(q);
+                })
+                .map((p) => {
                 const isSystemSample = p.status === "published" || Boolean(p.source_uuid);
                 return (
                   <article
@@ -577,11 +616,19 @@ export default function PersonasPage() {
                       </span>
                     </div>
 
-                    <div className="mt-2 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                       <MapPin className="h-3.5 w-3.5 shrink-0 text-[#6B7280]" />
                       <span className="truncate">
                         {p.zone} • {p.region}
                       </span>
+                      {(p.industry_tags || []).map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded-md border border-[#E5E7EB] bg-[#FAF9F6] px-1.5 py-0.5 text-[10px] font-medium text-[#374151] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                        >
+                          {tag}
+                        </span>
+                      ))}
                     </div>
 
                     {p.pain_points && p.pain_points.length > 0 && (

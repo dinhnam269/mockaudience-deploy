@@ -221,6 +221,14 @@ class PersonaBase(BaseModel):
     buying_triggers: list[str] = Field(..., description="Các yếu tố kích thích quyết định mua hàng.")
     speaking_style: str = Field(..., description="Phong cách nói chuyện đặc trưng khi thảo luận.")
     system_prompt: str = Field(..., description="Chỉ dẫn nhập vai (System Prompt) dùng cho agent Persona.")
+    industry_tags: list[str] = Field(
+        default_factory=list,
+        description="Danh sách nhóm ngành phù hợp (VD: 'F&B', 'Mỹ phẩm', 'Công nghệ', 'Mẹ & Bé', 'Tiêu dùng').",
+    )
+    source: str | None = Field(
+        default=None,
+        description="Nguồn gốc hồ sơ (VD: 'nvidia/Nemotron-Personas-Vietnam' hoặc None nếu tự tạo).",
+    )
 
 
 class PersonaCreate(PersonaBase):
