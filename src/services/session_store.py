@@ -9,7 +9,14 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from src.config import get_settings
-from src.models.schemas import SessionEstimateRequest, SessionRead, UserRole
+from src.models.schemas import (
+    SessionEstimateRequest,
+    SessionHistoryItem,
+    SessionRead,
+    SessionStatus,
+    SiblingSessionSummary,
+    UserRole,
+)
 from src.services.database import get_postgres_engine
 
 
@@ -46,7 +53,34 @@ def owned_session(conn: Connection, session_id: int, viewer: Viewer) -> SessionR
         .mappings()
         .one_or_none()
     )
-    return SessionRead.model_validate(row) if row is not None else None
+    if row is None:
+        return None
+    data = dict(row)
+    batch_id = data.get("batch_id")
+    if batch_id:
+        sib_rows = (
+            conn.execute(
+                text("""
+                    SELECT id, status, COALESCE(cardinality(persona_ids), 0) AS persona_count
+                    FROM public.sessions
+                    WHERE campaign_id = :cid AND batch_id = :bid
+                    ORDER BY id ASC
+                """),
+                {"cid": data["campaign_id"], "bid": batch_id},
+            )
+            .mappings()
+            .all()
+        )
+        data["sibling_sessions"] = [
+            SiblingSessionSummary(
+                session_id=int(s["id"]),
+                group_index=idx,
+                status=s["status"],
+                persona_count=int(s["persona_count"] or 0),
+            )
+            for idx, s in enumerate(sib_rows, start=1)
+        ]
+    return SessionRead.model_validate(data)
 
 
 def estimate_cost_usd(tokens: int) -> Decimal:
@@ -119,3 +153,62 @@ def set_running(conn: Connection, session_id: int) -> SessionRead:
         .one()
     )
     return SessionRead.model_validate(row)
+
+
+def list_sessions(
+    conn: Connection,
+    viewer: Viewer,
+    *,
+    status: SessionStatus | None = None,
+    q: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[SessionHistoryItem]:
+    """Liệt kê lịch sử các phiên thảo luận của user (mới nhất lên đầu), hỗ trợ lọc & tìm kiếm."""
+    search_pattern = f"%{q.strip().lower()}%" if q and q.strip() else None
+    rows = (
+        conn.execute(
+            text("""
+                SELECT
+                    s.id,
+                    s.campaign_id,
+                    c.product_name,
+                    c.price,
+                    s.status,
+                    s.rounds,
+                    cardinality(COALESCE(s.persona_ids, c.persona_ids)) AS persona_count,
+                    r.purchase_intent_rate,
+                    s.token_used,
+                    s.estimated_tokens,
+                    s.estimated_cost_usd,
+                    s.batch_id,
+                    (s.batch_id IS NOT NULL OR cardinality(c.persona_ids) >= 6) AS is_batch,
+                    s.created_at
+                FROM public.sessions s
+                JOIN public.campaigns c ON c.id = s.campaign_id
+                LEFT JOIN public.reports r ON r.session_id = s.id
+                WHERE c.deleted_at IS NULL
+                  AND (c.user_id = :owner OR :is_admin)
+                  AND (CAST(:status AS TEXT) IS NULL OR s.status = :status)
+                  AND (CAST(:q AS TEXT) IS NULL OR LOWER(c.product_name) LIKE :q)
+                ORDER BY s.id DESC
+                LIMIT :limit OFFSET :offset
+            """),
+            {
+                "owner": viewer.user_id,
+                "is_admin": viewer.role == "admin",
+                "status": status,
+                "q": search_pattern,
+                "limit": limit,
+                "offset": offset,
+            },
+        )
+        .mappings()
+        .all()
+    )
+    items: list[SessionHistoryItem] = []
+    for row in rows:
+        data = dict(row)
+        data["total_cost_usd"] = float(estimate_cost_usd(int(data.get("token_used") or 0)))
+        items.append(SessionHistoryItem.model_validate(data))
+    return items

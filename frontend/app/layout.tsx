@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AuthProvider } from "@/components/AuthProvider";
+import { CurrencyProvider } from "@/components/CurrencyContext";
 import { LanguageProvider } from "@/components/LanguageContext";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import "./globals.css";
@@ -26,9 +27,11 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen bg-[#FAF9F6] font-sans text-[#111827] antialiased transition-colors dark:bg-[#0E1116] dark:text-slate-100">
         <LanguageProvider>
-          <ThemeProvider>
-            <AuthProvider>{children}</AuthProvider>
-          </ThemeProvider>
+          <CurrencyProvider>
+            <ThemeProvider>
+              <AuthProvider>{children}</AuthProvider>
+            </ThemeProvider>
+          </CurrencyProvider>
         </LanguageProvider>
       </body>
     </html>

@@ -1,10 +1,13 @@
 """Đọc lịch sử hội thoại và đọc/tạo lại báo cáo từ dữ liệu đã lưu."""
 
-from fastapi import APIRouter, HTTPException
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy.exc import ArgumentError, InterfaceError, OperationalError, TimeoutError
 
 from src.api.session_budget import CONFLICT, ERRORS, Actor, SessionId, api_transaction, require_session
-from src.models.schemas import ReportRead, SessionMessagesRead
+from src.models.schemas import ReportRead, SessionHistoryItem, SessionMessagesRead, SessionStatus
+from src.services import session_store
 from src.services.session_reports import (
     EmptyTranscriptError,
     ExtractionError,
@@ -14,6 +17,30 @@ from src.services.session_reports import (
 )
 
 router = APIRouter(prefix="/sessions", tags=["Sessions"])
+
+
+@router.get(
+    "",
+    summary="Lấy danh sách lịch sử các phiên thảo luận",
+    response_model=list[SessionHistoryItem],
+    responses=ERRORS,
+)
+def list_sessions_endpoint(
+    actor: Actor,
+    status: Annotated[
+        SessionStatus | None,
+        Query(description="Lọc theo trạng thái phiên (created, running, completed, stopped_user, stopped_budget, failed)."),
+    ] = None,
+    q: Annotated[
+        str | None,
+        Query(max_length=120, description="Tìm kiếm theo tên sản phẩm (không phân biệt hoa thường)."),
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=200, description="Số bản ghi tối đa trả về (mặc định 50).")] = 50,
+    offset: Annotated[int, Query(ge=0, description="Vị trí phân trang (mặc định 0).")] = 0,
+) -> list[SessionHistoryItem]:
+    """Trả danh sách lịch sử các phiên thảo luận của người dùng hiện tại, sắp xếp mới nhất lên đầu."""
+    with api_transaction(actor) as conn:
+        return session_store.list_sessions(conn, actor, status=status, q=q, limit=limit, offset=offset)
 
 
 @router.get(

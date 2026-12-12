@@ -164,6 +164,7 @@ export interface TranslationDict {
     noReportYet: string;
     totalTokensUsed: string;
     groupsUnit: string;
+    groupLabel: string;
     aggregateLoadError: string;
     fixItHeading: string;
     noFixIt: string;
@@ -247,6 +248,25 @@ export interface TranslationDict {
     hideAggregate: string;
     softDeleteBtn: string;
     restoreBtn: string;
+    historyTitle: string;
+    historySubtitle: string;
+    searchPlaceholder: string;
+    filterAll: string;
+    statusCompleted: string;
+    statusRunning: string;
+    statusStopped: string;
+    statusFailed: string;
+    statusCreated: string;
+    viewResultBtn: string;
+    compareSelectedBtn: string;
+    compareHint: string;
+    personaUnit: string;
+    intentLabel: string;
+    costLabel: string;
+    emptyTitle: string;
+    emptyDesc: string;
+    createFirstBtn: string;
+    clearSelectionBtn: string;
   };
   admin: {
     breadcrumb: string;
@@ -302,7 +322,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     nav: {
       personas: "1. Khách hàng ảo",
       newCampaign: "2. Tạo chiến dịch",
-      sessions: "3. Phòng thảo luận",
+      sessions: "3. Lịch sử phiên",
       home: "Giới thiệu",
       examples: "Demo mẫu",
       compare: "So sánh A/B",
@@ -448,6 +468,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
       noReportYet: "Chưa có báo cáo cho phiên này.",
       totalTokensUsed: "Tổng token tiêu thụ",
       groupsUnit: "nhóm",
+      groupLabel: "Nhóm",
       aggregateLoadError: "Chưa tải được báo cáo tổng hợp đa nhóm (/aggregate-report).",
       fixItHeading: "Gợi ý từ AI — Actionable Fix-It",
       noFixIt: "Chưa có gợi ý điều chỉnh cho phiên này.",
@@ -547,6 +568,25 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
       hideAggregate: "Ẩn báo cáo đa nhóm",
       softDeleteBtn: "Xóa mềm (7 ngày)",
       restoreBtn: "Khôi phục Campaign",
+      historyTitle: "Lịch sử các phiên thảo luận",
+      historySubtitle: "Xem lại kết quả, chi phí token hoặc chọn 2 phiên để so sánh A/B trực tiếp.",
+      searchPlaceholder: "Tìm theo tên sản phẩm...",
+      filterAll: "Tất cả",
+      statusCompleted: "Hoàn thành",
+      statusRunning: "Đang chạy",
+      statusStopped: "Đã dừng",
+      statusFailed: "Lỗi",
+      statusCreated: "Chờ chạy",
+      viewResultBtn: "Xem kết quả",
+      compareSelectedBtn: "So sánh A/B",
+      compareHint: "Chọn tối đa 2 phiên để so sánh A/B",
+      personaUnit: "Persona",
+      intentLabel: "Tỷ lệ Mua",
+      costLabel: "Chi phí",
+      emptyTitle: "Chưa có phiên thảo luận nào",
+      emptyDesc: "Hãy tạo chiến dịch đầu tiên để hội đồng Persona bắt đầu tranh luận và xuất báo cáo.",
+      createFirstBtn: "Tạo phiên đầu tiên",
+      clearSelectionBtn: "Bỏ chọn",
     },
     admin: {
       breadcrumb: "Quản trị Admin",
@@ -600,7 +640,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     nav: {
       personas: "1. AI Personas",
       newCampaign: "2. New Campaign",
-      sessions: "3. Focus Sessions",
+      sessions: "3. Session History",
       home: "Overview",
       examples: "Live Examples",
       compare: "A/B Compare",
@@ -746,6 +786,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
       noReportYet: "No report available for this session yet.",
       totalTokensUsed: "Total tokens consumed",
       groupsUnit: "groups",
+      groupLabel: "Group",
       aggregateLoadError: "Could not load multi-group aggregate report (/aggregate-report).",
       fixItHeading: "AI Recommendations — Actionable Fix-It",
       noFixIt: "No fix recommendations for this session.",
@@ -845,6 +886,25 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
       hideAggregate: "Hide Aggregate Report",
       softDeleteBtn: "Soft Delete (7 days)",
       restoreBtn: "Restore Campaign",
+      historyTitle: "Session History",
+      historySubtitle: "Review past focus-group results, token costs, or select 2 sessions for A/B comparison.",
+      searchPlaceholder: "Search by product name...",
+      filterAll: "All",
+      statusCompleted: "Completed",
+      statusRunning: "Running",
+      statusStopped: "Stopped",
+      statusFailed: "Failed",
+      statusCreated: "Pending",
+      viewResultBtn: "View Results",
+      compareSelectedBtn: "A/B Compare",
+      compareHint: "Select up to 2 sessions for A/B comparison",
+      personaUnit: "Personas",
+      intentLabel: "Buy Intent",
+      costLabel: "Cost",
+      emptyTitle: "No focus-group sessions yet",
+      emptyDesc: "Create your first campaign to run an AI focus group and generate a cited report.",
+      createFirstBtn: "Create First Session",
+      clearSelectionBtn: "Clear",
     },
     admin: {
       breadcrumb: "Admin Console",
@@ -898,7 +958,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     nav: {
       personas: "1. AIペルソナ",
       newCampaign: "2. キャンペーン作成",
-      sessions: "3. ディスカッション",
+      sessions: "3. セッション履歴",
       home: "概要",
       examples: "デモ事例",
       compare: "A/B比較",
@@ -1044,6 +1104,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
       noReportYet: "このセッションのレポートはまだありません。",
       totalTokensUsed: "総消費トークン数",
       groupsUnit: "グループ",
+      groupLabel: "グループ",
       aggregateLoadError: "マルチグループ統合レポート（/aggregate-report）を読み込めませんでした。",
       fixItHeading: "AIによる改善提案 — Actionable Fix-It",
       noFixIt: "このセッションの改善提案はありません。",
@@ -1143,6 +1204,25 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
       hideAggregate: "集計レポートを隠す",
       softDeleteBtn: "一時削除 (7日間)",
       restoreBtn: "復元する",
+      historyTitle: "セッション履歴",
+      historySubtitle: "過去の議論結果やトークン費用を確認し、2つのセッションを選んでA/B比較できます。",
+      searchPlaceholder: "商品名で検索...",
+      filterAll: "すべて",
+      statusCompleted: "完了",
+      statusRunning: "実行中",
+      statusStopped: "停止",
+      statusFailed: "エラー",
+      statusCreated: "待機中",
+      viewResultBtn: "結果を見る",
+      compareSelectedBtn: "A/B比較",
+      compareHint: "A/B比較するセッションを最大2件選択",
+      personaUnit: "名",
+      intentLabel: "購入意向",
+      costLabel: "費用",
+      emptyTitle: "まだセッションがありません",
+      emptyDesc: "最初のキャンペーンを作成してAIフォーカスグループを実行しましょう。",
+      createFirstBtn: "最初のセッションを作成",
+      clearSelectionBtn: "選択解除",
     },
     admin: {
       breadcrumb: "管理画面",

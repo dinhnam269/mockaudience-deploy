@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/components/AuthProvider";
+import { useCurrency } from "@/components/CurrencyContext";
 import { useLanguage } from "@/components/LanguageContext";
 import {
   ApiError,
@@ -36,6 +37,7 @@ type AdminTab = "personas" | "metrics" | "quotas";
 export default function AdminDashboardPage() {
   const { user } = useAuth();
   const { t } = useLanguage();
+  const { formatCost } = useCurrency();
   const [activeTab, setActiveTab] = useState<AdminTab>("personas");
 
   const [pendingPersonas, setPendingPersonas] = useState<PersonaRead[]>([]);
@@ -325,7 +327,7 @@ export default function AdminDashboardPage() {
                         {metrics.total_tokens_used.toLocaleString("vi-VN")}
                       </div>
                       <div className="mt-1 text-xs font-semibold text-[#0F5146] dark:border-slate-700 dark:text-slate-300">
-                        ~${metrics.estimated_total_cost_usd.toFixed(4)} USD
+                        ~{formatCost(metrics.estimated_total_cost_usd)}
                       </div>
                     </div>
 

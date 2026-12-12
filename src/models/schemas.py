@@ -307,6 +307,15 @@ class SessionEstimateRequest(BaseModel):
     )
 
 
+class SiblingSessionSummary(BaseModel):
+    """Thông tin tóm tắt một nhóm con anh em trong cùng đợt chạy đa nhóm (run-batch)."""
+
+    session_id: int | str
+    group_index: int
+    status: SessionStatus
+    persona_count: int = 0
+
+
 class SessionRead(BaseModel):
     """Session schema returned by API responses."""
 
@@ -324,6 +333,28 @@ class SessionRead(BaseModel):
     # Nhóm Persona riêng (3–5 người) và mã đợt chạy song song nếu thuộc Multi-Session Batch.
     persona_ids: list[int | str] | None = None
     batch_id: str | None = None
+    created_at: datetime | None = None
+    sibling_sessions: list[SiblingSessionSummary] = Field(default_factory=list)
+
+
+class SessionHistoryItem(BaseModel):
+    """Thông tin tóm tắt 1 phiên thảo luận trong màn hình Lịch sử phiên (/sessions)."""
+
+    id: int | str
+    campaign_id: int | str
+    product_name: str
+    price: str
+    status: SessionStatus = "created"
+    rounds: int = 3
+    persona_count: int = 3
+    purchase_intent_rate: float | None = None
+    token_used: int = 0
+    estimated_tokens: int = 0
+    estimated_cost_usd: float = 0.0
+    total_cost_usd: float = 0.0
+    is_batch: bool = False
+    batch_id: str | None = None
+    created_at: datetime | None = None
 
 
 class InterjectRequest(BaseModel):

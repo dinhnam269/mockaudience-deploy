@@ -102,3 +102,77 @@ def test_normalize_report_row_handles_legacy_null_fixes():
     }
     report = session_reports._normalize_report_row(legacy_row)
     assert report.recommended_fixes == []
+
+
+async def test_list_sessions_returns_history_items(client, monkeypatch):
+    """GET /api/v1/sessions trả về danh sách SessionHistoryItem kèm filter và sắp xếp."""
+    captured: dict = {}
+
+    def fake_list(conn, actor, *, status=None, q=None, limit=50, offset=0):  # noqa: ARG001
+        captured.update({"status": status, "q": q, "limit": limit, "offset": offset})
+        return [
+            {
+                "id": 12,
+                "campaign_id": 5,
+                "product_name": "SmartFlask",
+                "price": "450.000đ",
+                "status": "completed",
+                "rounds": 3,
+                "persona_count": 4,
+                "purchase_intent_rate": 50.0,
+                "token_used": 10000,
+                "estimated_tokens": 20000,
+                "estimated_cost_usd": 0.012,
+                "total_cost_usd": 0.006,
+                "is_batch": False,
+                "batch_id": None,
+                "created_at": "2026-12-12T08:00:00Z",
+            }
+        ]
+
+    monkeypatch.setattr(session_results, "api_transaction", lambda _: nullcontext(None))
+    monkeypatch.setattr(session_results.session_store, "list_sessions", fake_list)
+
+    response = await client.get("/api/v1/sessions?status=completed&q=Smart&limit=20&offset=0")
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body) == 1
+    assert body[0]["id"] == 12
+    assert body[0]["product_name"] == "SmartFlask"
+    assert body[0]["purchase_intent_rate"] == 50.0
+    assert body[0]["total_cost_usd"] == 0.006
+    assert captured == {"status": "completed", "q": "Smart", "limit": 20, "offset": 0}
+
+
+async def test_session_detail_includes_sibling_sessions_for_batch(client, monkeypatch):
+    """GET /api/v1/sessions/{id} trả về sibling_sessions khi phiên thuộc run-batch."""
+    from src.api import session_budget
+    from src.models.schemas import SessionRead, SiblingSessionSummary
+
+    sample = SessionRead(
+        id=21,
+        campaign_id=9,
+        rounds=3,
+        estimated_tokens=15000,
+        estimated_cost_usd=0.009,
+        budget_confirmed=True,
+        token_used=4500,
+        status="running",
+        persona_ids=[1, 2, 3],
+        batch_id="batch-abc",
+        sibling_sessions=[
+            SiblingSessionSummary(session_id=21, group_index=1, status="running", persona_count=3),
+            SiblingSessionSummary(session_id=22, group_index=2, status="completed", persona_count=3),
+        ],
+    )
+    monkeypatch.setattr(session_budget, "api_transaction", lambda _: nullcontext(None))
+    monkeypatch.setattr(session_budget, "require_session", lambda *_: sample)
+
+    response = await client.get("/api/v1/sessions/21")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["batch_id"] == "batch-abc"
+    assert len(body["sibling_sessions"]) == 2
+    assert body["sibling_sessions"][0]["group_index"] == 1
+    assert body["sibling_sessions"][1]["session_id"] == 22
+    assert body["sibling_sessions"][1]["status"] == "completed"

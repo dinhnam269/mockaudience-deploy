@@ -94,6 +94,10 @@ export interface CampaignRead {
   price: string;
   message: string;
   document_text?: string | null;
+  competitor_info?:
+    | string
+    | { name: string; price?: string | null; highlights?: string | null }
+    | null;
   persona_ids: Array<number | string>;
   deleted_at?: string | null;
 }
@@ -202,6 +206,13 @@ export interface SessionCompareRead {
   summary?: string;
 }
 
+export interface SiblingSessionSummary {
+  session_id: number | string;
+  group_index: number;
+  status: SessionStatus;
+  persona_count: number;
+}
+
 export interface SessionRead {
   id: number | string;
   campaign_id: number | string;
@@ -212,6 +223,35 @@ export interface SessionRead {
   token_used: number;
   status: SessionStatus;
   pending_interject?: string | null;
+  persona_ids?: Array<number | string> | null;
+  batch_id?: string | null;
+  sibling_sessions?: SiblingSessionSummary[];
+}
+
+export interface SessionHistoryItem {
+  id: number | string;
+  campaign_id: number | string;
+  product_name: string;
+  price: string;
+  status: SessionStatus;
+  rounds: number;
+  persona_count: number;
+  purchase_intent_rate?: number | null;
+  token_used: number;
+  estimated_tokens: number;
+  estimated_cost_usd: number;
+  total_cost_usd: number;
+  is_batch: boolean;
+  batch_id?: string | null;
+  created_at?: string | null;
+}
+
+export function formatSystemCost(usd: number, currency: "USD" | "VND"): string {
+  if (currency === "VND") {
+    const vnd = Math.round(usd * 25500);
+    return `${vnd.toLocaleString("vi-VN")}đ`;
+  }
+  return `$${usd.toFixed(4)}`;
 }
 
 export interface AdminMetricsRead {
@@ -423,6 +463,46 @@ export async function getSession(sessionId: number | string): Promise<SessionRea
     return mockGetSession(sessionId);
   }
   return apiFetch<SessionRead>(`/sessions/${sessionId}`, {
+    method: "GET",
+    cache: "no-store",
+  });
+}
+
+export async function listSessions(params?: {
+  status?: SessionStatus | "";
+  q?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<SessionHistoryItem[]> {
+  if (USE_MOCK) {
+    const demo = mockGetSession("demo-1");
+    return [
+      {
+        id: demo.id,
+        campaign_id: demo.campaign_id,
+        product_name: "SmartFlask",
+        price: "450.000đ",
+        status: demo.status,
+        rounds: demo.rounds,
+        persona_count: 3,
+        purchase_intent_rate: 33.3,
+        token_used: demo.token_used,
+        estimated_tokens: demo.estimated_tokens,
+        estimated_cost_usd: demo.estimated_cost_usd,
+        total_cost_usd: demo.estimated_cost_usd,
+        is_batch: false,
+        batch_id: null,
+        created_at: new Date().toISOString(),
+      },
+    ];
+  }
+  const qs = new URLSearchParams();
+  if (params?.status) qs.set("status", params.status);
+  if (params?.q?.trim()) qs.set("q", params.q.trim());
+  if (params?.limit) qs.set("limit", String(params.limit));
+  if (params?.offset) qs.set("offset", String(params.offset));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return apiFetch<SessionHistoryItem[]>(`/sessions${suffix}`, {
     method: "GET",
     cache: "no-store",
   });

@@ -76,16 +76,19 @@ export default function NewCampaignPage() {
   const [fixPrefillTitle, setFixPrefillTitle] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
     try {
       const raw = sessionStorage.getItem("mockaudience_fix_prefill");
       if (raw) {
-        sessionStorage.removeItem("mockaudience_fix_prefill");
         const parsed = JSON.parse(raw) as {
           fixTitle?: string;
           product_name?: string;
           description?: string;
           price?: string;
           message?: string;
+          competitor_info?: string;
+          document_text?: string;
+          image_urls?: string[];
           rounds?: number;
           persona_ids?: Array<number | string>;
         };
@@ -93,6 +96,12 @@ export default function NewCampaignPage() {
         if (parsed.description) setDescription(parsed.description);
         if (parsed.price) setPrice(parsed.price);
         if (parsed.message) setMessage(parsed.message);
+        if (parsed.competitor_info) setCompetitorInfo(parsed.competitor_info);
+        if (parsed.document_text) {
+          setDocumentFile(
+            new File([parsed.document_text], "campaign_document.txt", { type: "text/plain" }),
+          );
+        }
         if (typeof parsed.rounds === "number" && parsed.rounds >= 1 && parsed.rounds <= 5) {
           setRounds(parsed.rounds);
         }
@@ -101,6 +110,13 @@ export default function NewCampaignPage() {
         }
         if (parsed.fixTitle) {
           setFixPrefillTitle(parsed.fixTitle);
+        }
+        if (parsed.product_name) {
+          void createPresetSampleImage(parsed.product_name, "retest_product.png").then((file) => {
+            if (active && file) {
+              setImages((prev) => (prev.length === 0 ? [{ file, previewUrl: URL.createObjectURL(file) }] : prev));
+            }
+          });
         }
       }
     } catch {
@@ -112,6 +128,9 @@ export default function NewCampaignPage() {
     const fixMessage = search.get("fix_message");
     if (fixPrice) setPrice(fixPrice);
     if (fixMessage) setMessage(fixMessage);
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -257,6 +276,11 @@ export default function NewCampaignPage() {
     });
 
     setIsSubmitting(true);
+    try {
+      sessionStorage.removeItem("mockaudience_fix_prefill");
+    } catch {
+      // Ignore storage errors
+    }
     try {
       const campaign = await createCampaign(formData);
       if (isBatchMode) {
@@ -422,6 +446,11 @@ export default function NewCampaignPage() {
   }
 
   function clearForm() {
+    try {
+      sessionStorage.removeItem("mockaudience_fix_prefill");
+    } catch {
+      // Ignore storage errors
+    }
     setProductName("");
     setPrice("");
     setDescription("");

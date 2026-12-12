@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "./AuthProvider";
+import { CurrencySwitcher } from "./CurrencyContext";
 import { LanguageSwitcher, useLanguage } from "./LanguageContext";
 import { ThemeToggleButton } from "./ThemeProvider";
 
@@ -256,6 +257,7 @@ export function AppShell({ breadcrumb, currentStep = 1, children }: AppShellProp
             </nav>
           </div>
           <div className="flex items-center gap-2">
+            <CurrencySwitcher />
             <LanguageSwitcher />
             <ThemeToggleButton />
             <span className="hidden text-xs text-[#6B7280] lg:inline dark:text-slate-400">{displayName}</span>

@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { AggregateReportPanel } from "@/components/AggregateReportPanel";
+import { useCurrency } from "@/components/CurrencyContext";
 import { useLanguage } from "@/components/LanguageContext";
 import { EmotionBadge, PersonaAvatar } from "@/components/PersonaAvatar";
 import { Roundtable2D } from "@/components/Roundtable2D";
@@ -151,6 +152,7 @@ export default function SessionDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { t } = useLanguage();
+  const { formatCost } = useCurrency();
   const sessionId = params.id;
 
   const decisionBadgeMap: Record<DecisionType, { label: string; className: string }> = {
@@ -190,6 +192,21 @@ export default function SessionDetailPage() {
 
   const [actionError, setActionError] = useState<string | null>(null);
 
+  function formatCompetitorForPrefill(
+    raw:
+      | string
+      | { name: string; price?: string | null; highlights?: string | null }
+      | null
+      | undefined,
+  ): string {
+    if (!raw) return "";
+    if (typeof raw === "string") return raw.trim();
+    const parts = [raw.name?.trim()];
+    if (raw.price?.trim()) parts.push(`(${raw.price.trim()})`);
+    if (raw.highlights?.trim()) parts.push(`— ${raw.highlights.trim()}`);
+    return parts.filter(Boolean).join(" ");
+  }
+
   function handleRetestWithFix(fix: RecommendedFix) {
     const nextPrice = fix.new_price?.trim() || campaign?.price || meta.price || "";
     const nextMessage = fix.new_message?.trim() || campaign?.message || "";
@@ -199,8 +216,14 @@ export default function SessionDetailPage() {
       description: campaign?.description || "",
       price: nextPrice,
       message: nextMessage,
+      competitor_info: formatCompetitorForPrefill(campaign?.competitor_info),
+      document_text: campaign?.document_text || "",
+      image_urls: campaign?.image_urls ?? [],
       rounds: session?.rounds ?? 3,
-      persona_ids: campaign?.persona_ids ?? [],
+      persona_ids:
+        campaign?.persona_ids && campaign.persona_ids.length > 0
+          ? campaign.persona_ids
+          : session?.persona_ids ?? [],
     };
     try {
       sessionStorage.setItem("mockaudience_fix_prefill", JSON.stringify(prefillPayload));
@@ -286,6 +309,10 @@ export default function SessionDetailPage() {
 
   useEffect(() => {
     setIsLoading(true);
+    setReport(null);
+    setReportError(null);
+    setMessages([]);
+    setActionError(null);
     void fetchAll();
   }, [fetchAll]);
 
@@ -511,7 +538,7 @@ export default function SessionDetailPage() {
                   <span>Chi phí tối đa</span>
                 </div>
                 <div className="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-                  ${((Math.max(0, maxTokensInput) * 0.6) / 1_000_000).toFixed(4)}
+                  {formatCost((Math.max(0, maxTokensInput) * 0.6) / 1_000_000)}
                 </div>
               </div>
             </div>
@@ -663,6 +690,69 @@ export default function SessionDetailPage() {
             )}
           </section>
 
+          {/* Thanh chuyển đổi giữa các nhóm con (Multi-Session Batch) */}
+          {session.sibling_sessions && session.sibling_sessions.length >= 2 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E5E7EB] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] print:hidden dark:border-slate-800 dark:bg-[#141820]">
+              <div className="flex flex-wrap items-center gap-2">
+                {session.sibling_sessions.map((sib) => {
+                  const isCurrentGroup = String(sib.session_id) === String(session.id);
+                  const sibStatusText =
+                    sib.status === "completed"
+                      ? t.sessionDetail.statusCompleted
+                      : sib.status === "running"
+                        ? t.sessionDetail.statusRunning
+                        : sib.status === "stopped_budget"
+                          ? t.sessionDetail.statusStoppedBudget
+                          : sib.status === "stopped_user"
+                            ? t.sessionDetail.statusStopped
+                            : sib.status === "failed"
+                              ? t.sessionsPage.statusFailed
+                              : t.sessionsPage.statusCreated;
+                  return (
+                    <button
+                      key={String(sib.session_id)}
+                      type="button"
+                      onClick={() => {
+                        if (!isCurrentGroup) {
+                          router.push(`/sessions/${sib.session_id}`);
+                        }
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                        isCurrentGroup
+                          ? "bg-[#0F5146] text-white"
+                          : "border border-[#E5E7EB] bg-[#FAF9F6] text-[#374151] hover:border-[#0F5146] hover:text-[#111827] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      }`}
+                    >
+                      <span>
+                        {t.sessionDetail.groupLabel} {sib.group_index}
+                      </span>
+                      <span
+                        className={`text-[10px] font-medium ${
+                          isCurrentGroup ? "text-emerald-100" : "text-[#6B7280] dark:text-slate-400"
+                        }`}
+                      >
+                        ({sibStatusText})
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab("aggregate")}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                  activeTab === "aggregate"
+                    ? "bg-[#0F5146] text-white"
+                    : "border border-[#A7F3D0] bg-[#ECFDF5] text-[#15803D] hover:bg-[#D1FAE5] dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-300"
+                }`}
+              >
+                <Layers className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <span>{t.sessionDetail.tabAggregate}</span>
+              </button>
+            </div>
+          )}
+
           {/* Bàn tròn thảo luận 2D */}
           <Roundtable2D
             productName={meta.product_name || campaign?.product_name || `Chiến dịch #${session.campaign_id}`}
@@ -670,7 +760,7 @@ export default function SessionDetailPage() {
             imageUrl={campaign?.image_urls?.[0]}
             status={session.status}
             rounds={session.rounds}
-            personaCount={meta.persona_count || campaign?.persona_ids.length || 3}
+            personaCount={session.persona_ids?.length || meta.persona_count || campaign?.persona_ids.length || 3}
             messages={messages}
             onSelectMessage={(msgId) => handleJumpToCitation(msgId)}
           />
@@ -1203,7 +1293,8 @@ export default function SessionDetailPage() {
                       <span className="font-medium text-slate-600 dark:text-slate-300">{t.sessionDetail.totalTokensUsed}</span>
                       <span className="font-bold text-slate-900 dark:text-white">
                         {session.token_used.toLocaleString("vi-VN")} /{" "}
-                        {session.estimated_tokens.toLocaleString("vi-VN")}
+                        {session.estimated_tokens.toLocaleString("vi-VN")} (
+                        {formatCost((session.token_used * 0.6) / 1_000_000)})
                       </span>
                     </div>
 
